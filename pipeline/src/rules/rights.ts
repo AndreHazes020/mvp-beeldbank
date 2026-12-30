@@ -52,6 +52,12 @@ export interface ClassifyContext {
   joinedCommons: boolean;
   /** The year the index is built in, for the 70 years after the death of the maker. Left out: this year. */
   buildYear?: number;
+  /**
+   * For a joined image: the rights text of the archive record itself, as it was before the join
+   * put the rights of the Commons file in its place, and whether that text is the archive's
+   * copyright-free mark of 2018.
+   */
+  archiveRights?: { text: string; isMark: boolean };
 }
 
 export interface Classification {
@@ -72,8 +78,10 @@ function hasText(value: unknown): boolean {
  * - Open collection and open rights: group 1. It is for sale unless a block applies: no print file,
  *   no size sharp enough, sensitive, an image that is not hand-checked and is dated 1946 or later
  *   (a photo or postcard also when it is not dated at all, or only by a year before photography;
- *   all give the block `after-1945-unchecked`), or a maker who by the record's own death year
- *   died less than 70 years ago and whose image is not hand-checked (`maker-rights`).
+ *   all give the block `after-1945-unchecked`), a maker who by the record's own death year
+ *   died less than 70 years ago and whose image is not hand-checked (`maker-rights`), or, for a
+ *   joined image, an archive record that names a rights holder while no death year on record
+ *   shows that the work is free (`archive-names-holder`).
  * - The setting "archive photos for sale" off moves the Commons copies of archive images (joined
  *   records, and `commons-saa` files that found no archive record) from group 1 to group 2.
  * - An archive record with the mark and no Commons file: group 2. It has no open print file.
@@ -121,6 +129,15 @@ export function classify(r: ImageRecord, ctx: ClassifyContext): Classification {
   // by hand, through the same list.
   const buildYear = ctx.buildYear ?? new Date().getFullYear();
   if (!checked && typeof r.makerDeathYear === 'number' && r.makerDeathYear > lastFreeDeathYear(buildYear)) blocks.push('maker-rights');
+  // A joined image is sold on the word of the page at Commons. Where the archive's own record
+  // does not carry its copyright-free mark but names a holder (an heir, a firm, the archive
+  // itself), the two sources do not agree, and the image is sold only when a death year on record
+  // settles it: a maker who died 71 or more years before the year of the build. The record
+  // carries the latest death year known, so that is the one that counts. No death year: not for
+  // sale. The hand-checked list does not lift this block; it says nothing about a holder.
+  const namesHolder = joined && ctx.archiveRights !== undefined && ctx.archiveRights.isMark !== true && hasText(ctx.archiveRights.text);
+  const makerFree = typeof r.makerDeathYear === 'number' && r.makerDeathYear <= lastFreeDeathYear(buildYear);
+  if (namesHolder && !makerFree) blocks.push('archive-names-holder');
   return { group: 1, forSale: blocks.length === 0, saleBlockedBy: blocks };
 }
 

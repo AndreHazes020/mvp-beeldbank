@@ -7,12 +7,18 @@
     "node": ">=22"
   },
   "workspaces": [
-    "pipeline"
+    "pipeline",
+    "web"
   ],
   "scripts": {
     "pipeline": "tsx pipeline/src/cli.ts",
-    "test": "vitest run --root pipeline",
-    "typecheck": "tsc -p pipeline --noEmit"
+    "dev": "npm run dev --workspace web --",
+    "build": "npm run build --workspace web --",
+    "preview": "npm run preview --workspace web --",
+    "test": "vitest run --root pipeline && vitest run --root web --passWithNoTests",
+    "test:web": "vitest run --root web",
+    "e2e": "npm run e2e --workspace web --",
+    "typecheck": "tsc -p pipeline --noEmit && tsc -p web --noEmit"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

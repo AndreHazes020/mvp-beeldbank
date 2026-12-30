@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FrameKind, Kind } from '../../src/schema.ts';
-import { RIJKS_TEXT_TYPES, frameKindOf, kindFromAat, kindFromCommons, kindFromRijksTypes } from '../../src/rules/kind.ts';
+import { RIJKS_TEXT_TYPES, frameKindOf, kindFromAat, kindFromCommons, kindFromRijksTypes, titleNamesText } from '../../src/rules/kind.ts';
 
 describe('kindFromAat', () => {
   it('maps the seven archive types', () => {
@@ -120,6 +120,128 @@ describe('kindFromRijksTypes', () => {
   it('ignores capitals and spaces around a label', () => {
     expect(kindFromRijksTypes([' Foto '])).toBe('photo');
     expect(kindFromRijksTypes(['Fotomechanische  afdruk'])).toBe('print');
+  });
+});
+
+describe('titleNamesText: the title of a museum record says the object is a text', () => {
+  it('is true for a title that opens with a word that names a text', () => {
+    for (const title of [
+      'Tekstblad met de namen van de Amsterdamse regering in 1750',
+      'Tekstbladen uit Eigen Haard over de Volewijk',
+      'Tekst over de toegangen tot de Dam',
+      'Teksten over de Duvelshoek',
+      'Artikel over de Portugese Synagoge te Amsterdam',
+      'Artikelen over de omgeving van Amsterdam',
+      'Krantenknipsel over enkele verdwenen gebieden en gebouwen in Amsterdam',
+      'Aankondiging van de begrafenisstoet voor Johannes Rannink',
+      'Bekendmaking van de openbare verkoop van het gebouw Felix Meritis te Amsterdam (blad boven)',
+      'Oproep aan de hulptroepen om zich te verzamelen om het drilveld',
+      'Bericht over brand aan de Joden Houttuinen',
+      'Verklaring van het Amsterdamse bestuur over politieke concessies',
+      'Beschrijving van de Oude Kerk te Amsterdam',
+      'Verslag over de kruisboogwedstrijd in Amsterdam',
+      'Lijst van de plaatsen waar de decoraties opgesteld zullen worden',
+    ]) expect(titleNamesText(title), title).toBe(true);
+  });
+
+  it('reads past a count in front, capitals and spaces', () => {
+    expect(titleNamesText('Twee artikels over het Concertgebouw te Amsterdam')).toBe(true);
+    expect(titleNamesText('Drie artikelen over ontwerpen voor een nieuw beursgebouw te Amsterdam')).toBe(true);
+    expect(titleNamesText('2 artikelen over de Dam')).toBe(true);
+    expect(titleNamesText('  ARTIKEL  over de Dam')).toBe(true);
+    expect(titleNamesText("Artikel 'De Oranjesluizen' uit Eigen-Haard")).toBe(true);
+  });
+
+  it('is false when the title adds that a picture comes with the text', () => {
+    for (const title of [
+      'Artikel over het 25-jarig toneeljubileum van Louis Bouwmeester met een portret',
+      'Artikel met portret van Levi de Hartog naar aanleiding van zijn 25-jarig jubileum als hoogleraar',
+      'Artikel over de lange man Feodor Machnow met zijn portret',
+      'Artikel over een schermconcours te Amsterdam, met twee groepsportretten van deelnemers',
+      'Artikel over de nationale worstelwedstrijd 1893 en portretten van de winnaars',
+      'Artikel over het personenvervoer vanuit Amsterdam over het IJ, met drie gezichten op boten op het IJ',
+      'Artikel over Gerrit van Arkel met afbeeldingen van diens bouwwerken in Amsterdam',
+      'Artikel en kaart met een voorstel voor een zuidelijk Amsterdams treinstation in het museumkwartier',
+    ]) expect(titleNamesText(title), title).toBe(false);
+  });
+
+  it('does not take a picture word for a picture when the text is only about it', () => {
+    // a performance, a portrait that is the subject of the article, a maker of prints
+    expect(titleNamesText('Aankondiging voor de voorstelling De Zwarte Kapitein in de Stadsschouwburg')).toBe(true);
+    expect(titleNamesText('Artikel over een nieuw ontdekt getekend portret van Saskia van Uylenburgh door Rembrandt van Rijn')).toBe(true);
+    expect(titleNamesText('Artikel over het werk van schilder en prentmaker Jacob Cornelisz. van Oostsanen')).toBe(true);
+    expect(titleNamesText('Tekstblad bij prenten van gouden beker van de Haagse schutterij')).toBe(true);
+  });
+
+  it('is false for a title that says what a picture shows, or names another kind of sheet', () => {
+    for (const title of [
+      'Gezicht op het Amstelveld',
+      'Portret van Pierre Henri Ritter',
+      'Snapshots uit Artis',
+      'Overlijdensbericht met een portret van Nathan Judels',
+      'Biografisch artikel met een portret van Marie Kalff',
+      'Nieuwjaarswens van de Amsterdamse straatvegers voor het jaar 1867',
+      'Titelpagina voor: L.V. Bos, Batavias, of Batavische Aeneas, Amsterdam, 1648',
+      'Uitnodiging voor de opening van het Stedelijk Museum',
+      'Programma voor feest van het Sint-Lucasgilde in Amsterdam',
+      'Het artikel over de Dam', // the word has to open the title
+      'Gezicht op de Dam, met een artikel',
+      '',
+    ]) expect(titleNamesText(title), title).toBe(false);
+  });
+
+  it('wants the whole word', () => {
+    expect(titleNamesText('Artikelenreeks over de Dam')).toBe(false);
+    expect(titleNamesText('Lijstwerk van een schilderij')).toBe(false);
+    expect(titleNamesText('Tekstueel overzicht')).toBe(false);
+    expect(titleNamesText('Bericht-kaart van de stad')).toBe(false);
+    expect(titleNamesText('Oproepen van de wacht')).toBe(false);
+  });
+
+  it('is false for something that is no text', () => {
+    expect(titleNamesText(undefined as unknown as string)).toBe(false);
+    expect(titleNamesText(null as unknown as string)).toBe(false);
+    expect(titleNamesText(42 as unknown as string)).toBe(false);
+  });
+});
+
+describe('kindFromRijksTypes with the title: a text sheet that also carries a picture type', () => {
+  it('gives other when a text type is among the labels and the title says the object is a text', () => {
+    expect(kindFromRijksTypes(['tekstblad', 'prent'], 'Tekstblad met de namen van de Amsterdamse regering in 1750')).toBe('other');
+    expect(kindFromRijksTypes(['fotomechanische afdruk', 'artikel'], 'Artikel over de Portugese Synagoge te Amsterdam')).toBe('other');
+    expect(kindFromRijksTypes(['tekstblad', 'affiche'], 'Aankondiging van een nummer van weekblad Asmodée')).toBe('other');
+    expect(kindFromRijksTypes(['fotomechanische afdruk', 'plattegrond', 'krantenknipsel'], 'Tekst over de toegangen tot de Dam')).toBe('other');
+    expect(kindFromRijksTypes([' Tekstblad ', 'Prent'], 'Oproep aan de hulptroepen')).toBe('other');
+  });
+
+  it('keeps the picture kind when the title says what the picture shows', () => {
+    expect(kindFromRijksTypes(['fotomechanische afdruk', 'tekstblad'], 'Snapshots uit Artis')).toBe('print');
+    expect(kindFromRijksTypes(['tekstblad', 'prent'], 'Bruiloftsprent voor Gerbrand Pancras en Anna Elisabeth Geelvinck, 1725')).toBe('print');
+    expect(kindFromRijksTypes(['fotomechanische afdruk', 'bladzijde'], 'Gezicht op de Dam')).toBe('print');
+    expect(kindFromRijksTypes(['fotomechanische afdruk', 'overlijdensbericht'], 'Overlijdensbericht met een portret van Nathan Judels')).toBe('print');
+    expect(kindFromRijksTypes(['titelpagina', 'tekening'], 'Titelpagina voor een serie gevelstenen')).toBe('drawing');
+    expect(kindFromRijksTypes(['fotomechanische afdruk', 'artikel'], 'Artikel over de lange man Feodor Machnow met zijn portret')).toBe('print');
+  });
+
+  it('does not ask the title when no text type is among the labels', () => {
+    // a photo of words on a wall, a print that announces something: the type says picture and nothing else
+    expect(kindFromRijksTypes(['foto'], 'Tekst op een muur in Amsterdam')).toBe('photo');
+    expect(kindFromRijksTypes(['prent'], 'Aankondiging lezingen van A. Besant')).toBe('print');
+    expect(kindFromRijksTypes(['prent', 'reclamebiljet'], 'Aankondiging van de aankomende veilingen')).toBe('print');
+  });
+
+  it('still gives null without a picture type, whatever the title says', () => {
+    expect(kindFromRijksTypes(['tekstblad'], 'Tekstblad over de Dam')).toBeNull();
+    expect(kindFromRijksTypes(['artikel', 'krantenknipsel'], 'Gezicht op de Dam')).toBeNull();
+    expect(kindFromRijksTypes(['penning'], 'Artikel over een penning')).toBeNull();
+    expect(kindFromRijksTypes([], 'Artikel over de Dam')).toBeNull();
+  });
+
+  it('answers as before when no title is given, or one that is no text', () => {
+    expect(kindFromRijksTypes(['tekstblad', 'prent'])).toBe('print');
+    expect(kindFromRijksTypes(['tekstblad', 'prent'], '')).toBe('print');
+    expect(kindFromRijksTypes(['tekstblad', 'prent'], undefined)).toBe('print');
+    expect(kindFromRijksTypes(['tekstblad', 'prent'], null as unknown as string)).toBe('print');
   });
 });
 

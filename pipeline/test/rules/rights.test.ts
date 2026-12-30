@@ -32,7 +32,15 @@ function record(over: Partial<ImageRecord> = {}): ImageRecord {
   };
 }
 
-interface Ctx { settings: Settings; sensitive: boolean; sizes: SizeCode[]; handChecked: Set<string>; joinedCommons: boolean; buildYear?: number }
+interface Ctx {
+  settings: Settings;
+  sensitive: boolean;
+  sizes: SizeCode[];
+  handChecked: Set<string>;
+  joinedCommons: boolean;
+  buildYear?: number;
+  archiveRights?: { text: string; isMark: boolean };
+}
 
 function ctx(r: ImageRecord, over: Partial<Ctx> = {}): Ctx {
   return {
@@ -462,6 +470,90 @@ describe('classify: a maker who died less than 70 years ago, by the death year o
     expect(classify(archive, ctx(archive, { buildYear: 2026 }))).toEqual({ group: 2, forSale: false, saleBlockedBy: ['no-print-file'] });
     const closed = record({ rightsOpen: false, makerDeathYear: 1979 });
     expect(classify(closed, ctx(closed, { buildYear: 2026 }))).toEqual({ group: 3, forSale: false, saleBlockedBy: ['not-open'] });
+  });
+});
+
+describe('classify: the archive record of a joined image names a rights holder', () => {
+  const MARK = { text: 'Auteursrechtvrij', isMark: true };
+  const holder = (text: string) => ({ text, isMark: false });
+  /** A joined drawing of 1920: for sale as far as the Commons file goes. */
+  const joined = (over: Partial<ImageRecord> = {}) => joinedArchive({ kind: 'drawing', yearFrom: 1920, yearTo: 1920, ...over });
+  const classified = (r: ImageRecord, over: Partial<Ctx> = {}) => classify(r, ctx(r, { joinedCommons: true, buildYear: 2026, ...over }));
+
+  it('blocks the sale when the archive names a holder and no death year of a maker is known', () => {
+    const r = joined();
+    expect(classified(r, { archiveRights: holder('A.B. Voorbeeld-Jansen') })).toEqual({ group: 1, forSale: false, saleBlockedBy: ['archive-names-holder'] });
+    expect(classified(r, { archiveRights: holder('Stadsarchief Amsterdam') }).saleBlockedBy).toEqual(['archive-names-holder']);
+    expect(classified(r, { archiveRights: holder('Onbekend') }).saleBlockedBy).toEqual(['archive-names-holder']);
+  });
+
+  it('leaves the image for sale when the archive record carries the 2018 mark or no rights text', () => {
+    const r = joined();
+    expect(classified(r, { archiveRights: MARK })).toEqual({ group: 1, forSale: true, saleBlockedBy: [] });
+    expect(classified(r, { archiveRights: holder('') }).forSale).toBe(true);
+    expect(classified(r, { archiveRights: holder('  \n') }).forSale).toBe(true);
+    expect(classified(r).forSale).toBe(true);
+  });
+
+  it('leaves it for sale when a maker is known to have died 71 or more years before the year of the run', () => {
+    const withHeirs = joined({ makers: ['P. Voorbeeld'], makerDeathYear: 1947 });
+    expect(classified(withHeirs, { archiveRights: holder('Erven P. Voorbeeld') })).toEqual({ group: 1, forSale: true, saleBlockedBy: [] });
+    const justFree = joined({ makerDeathYear: 1955 });
+    expect(classified(justFree, { archiveRights: holder('Stadsarchief Amsterdam') }).forSale).toBe(true);
+  });
+
+  it('blocks when the death year on record is less than 71 years back, next to the block for the maker', () => {
+    const r = joined({ makerDeathYear: 1956 });
+    expect(classified(r, { archiveRights: holder('Stadsarchief Amsterdam') }).saleBlockedBy).toEqual(['maker-rights', 'archive-names-holder']);
+  });
+
+  it('moves with the year of the run', () => {
+    const r = joined({ makerDeathYear: 1956 });
+    expect(classified(r, { archiveRights: holder('K. Voorbeeld'), buildYear: 2027 })).toEqual({ group: 1, forSale: true, saleBlockedBy: [] });
+    const undatedMaker = joined();
+    expect(classified(undatedMaker, { archiveRights: holder('K. Voorbeeld'), buildYear: 2090 }).saleBlockedBy).toEqual(['archive-names-holder']);
+  });
+
+  it('does not take a death year that is no number for a known one', () => {
+    const r = joined({ makerDeathYear: Number.NaN });
+    expect(classified(r, { archiveRights: holder('Stadsarchief Amsterdam') }).saleBlockedBy).toEqual(['archive-names-holder']);
+    const text = joined({ makerDeathYear: '1900' as unknown as number });
+    expect(classified(text, { archiveRights: holder('Stadsarchief Amsterdam') }).saleBlockedBy).toEqual(['archive-names-holder']);
+  });
+
+  it('lists the block last, after every other block', () => {
+    const r = joined({ kind: 'photo', yearFrom: 1950, yearTo: 1950, makerDeathYear: 1960, printUrl: undefined, width: 300, height: 200 });
+    const expected: SaleBlock[] = ['no-print-file', 'not-sharp', 'sensitive', 'after-1945-unchecked', 'maker-rights', 'archive-names-holder'];
+    expect(classified(r, { sensitive: true, archiveRights: holder('ANP') }).saleBlockedBy).toEqual(expected);
+  });
+
+  it('is not lifted by the hand-checked list: that list is about what a picture shows and about the maker', () => {
+    const r = joined({ kind: 'photo', yearFrom: 1950, yearTo: 1950 });
+    const result = classified(r, { archiveRights: holder('ANP'), handChecked: new Set([r.id]) });
+    expect(result).toEqual({ group: 1, forSale: false, saleBlockedBy: ['archive-names-holder'] });
+  });
+
+  it('is a rule for joined images only', () => {
+    // A Commons file that found no archive record has no archive rights text to go by.
+    const file = record({ source: 'commons-saa', sourceId: '63885619', kind: 'drawing', rightsRaw: 'Public domain', yearFrom: 1920, yearTo: 1920 });
+    expect(classify(file, ctx(file, { joinedCommons: false, archiveRights: holder('Stadsarchief Amsterdam'), buildYear: 2026 })).forSale).toBe(true);
+    const museum = record();
+    expect(classify(museum, ctx(museum, { archiveRights: holder('Rijksmuseum Amsterdam'), buildYear: 2026 })).forSale).toBe(true);
+  });
+
+  it('changes nothing in groups 2 and 3: they have their one reason', () => {
+    const r = joined();
+    expect(classified(r, { archiveRights: holder('ANP'), settings: SETTINGS_OFF })).toEqual({ group: 2, forSale: false, saleBlockedBy: ['setting-off'] });
+    const closed = joined({ rightsRaw: 'CC BY 4.0', rightsOpen: false });
+    expect(classified(closed, { archiveRights: holder('ANP') })).toEqual({ group: 3, forSale: false, saleBlockedBy: ['not-open'] });
+  });
+
+  it('does not change the context it is given', () => {
+    const r = joined();
+    const c = ctx(r, { joinedCommons: true, buildYear: 2026, archiveRights: holder('ANP') });
+    const before = JSON.stringify(c.archiveRights);
+    classify(r, c);
+    expect(JSON.stringify(c.archiveRights)).toBe(before);
   });
 });
 

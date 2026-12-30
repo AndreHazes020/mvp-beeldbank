@@ -222,6 +222,12 @@ export function nameOfKnownArea(areaKey: string): string | undefined {
   return AREAS.find((area) => area.areaKey === areaKey)?.areaName;
 }
 
+/** The point of an area that the text rules know, for a hand correction that names its key. */
+export function pointOfKnownArea(areaKey: string): [number, number] | undefined {
+  const point = AREAS.find((area) => area.areaKey === areaKey)?.point;
+  return point === undefined ? undefined : [point[0], point[1]];
+}
+
 /** A street with one of these names is meant only when a house number follows: it is also a country. */
 const NAMES_OF_COUNTRIES = new Set(['rusland']);
 
@@ -596,6 +602,27 @@ function townMentions(words: Word[], inName: boolean[], capitalsTell: boolean): 
   return mentions;
 }
 
+/**
+ * The other towns that a text names anywhere, each once, in their compared form ("ijmuiden",
+ * "ouder amstel"). For a record that is placed in a whole area by its label: a title such as
+ * "Het Noordzeekanaal bij IJmuiden" then says the image was made at the far end of that area.
+ * "Tuindorp Oostzaan" is no town, as in `townMentions`.
+ */
+export function otherTownsIn(text: string): string[] {
+  if (typeof text !== 'string' || text === '') return [];
+  const words = wordsOf(text);
+  if (words.length === 0) return [];
+  const found = new Set<string>();
+  for (const { from, to } of townMentions(words, [], words.some((w) => w.capital))) {
+    found.add(words.slice(from, to).map((w) => w.norm).join(' '));
+  }
+  const compared = ` ${words.map((w) => w.norm).join(' ')} `;
+  for (const [key, municipality] of MUNICIPALITIES) {
+    if (municipality.otherTown && compared.includes(` ${key} `)) found.add(key);
+  }
+  return [...found];
+}
+
 /** The towns that stand within reach of the words `first` to `last`. */
 function townsNear(mentions: TownMention[], first: number, last: number): TownMention[] {
   return mentions.filter(({ from, to }) => {
@@ -639,6 +666,89 @@ function liesInWeesp(street: Street): boolean {
   return typeof street.bagId === 'string' && street.bagId.startsWith(WEESP_STREET_PREFIX);
 }
 
+/**
+ * Entries of one name that lie this near to each other are one street that was taken down and
+ * built again (Oostenburgermiddenstraat: 39 m between the two, Laanweg: 9 m, Nieuwe Vijzelstraat:
+ * 247 m). Farther apart they are two places that got the same name at different times (Veemarkt:
+ * 1.7 km, Notweg: 5.9 km; none of the names in the street list lies between 247 and 547 m).
+ */
+const SAME_STREET_AGAIN_M = 300;
+
+/** Metres between the nearest points of two streets; undefined when one of them has no geometry. */
+function metresBetween(a: Street, b: Street): number | undefined {
+  let best: number | undefined;
+  const measure = (from: Street, to: Street): void => {
+    const points: [number, number][] = [...(from.lines ?? []).flat(), ...(from.point ? [[from.point[0], from.point[1]] as [number, number]] : [])];
+    for (const p of points) {
+      const near = nearestOnStreet(to, p);
+      if (near !== undefined && (best === undefined || near.distanceM < best)) best = near.distanceM;
+    }
+  };
+  measure(a, b);
+  measure(b, a);
+  return best;
+}
+
+/**
+ * True for two or more entries of one name that came one after the other in time: no two were
+ * there in the same year. Entries that were there at the same time are different streets (the
+ * street list has several alleys called Kuipersgang). An entry without any year overlaps every
+ * other.
+ */
+function followEachOther(entries: Street[]): boolean {
+  if (entries.length < 2) return false;
+  for (let i = 0; i < entries.length; i++) {
+    for (let j = i + 1; j < entries.length; j++) {
+      if (firstYearOf(entries[i]) <= lastYearOf(entries[j]) && firstYearOf(entries[j]) <= lastYearOf(entries[i])) return false;
+    }
+  }
+  return true;
+}
+
+const firstYearOf = (s: Street): number => s.since ?? Number.NEGATIVE_INFINITY;
+const lastYearOf = (s: Street): number => s.until ?? Number.POSITIVE_INFINITY;
+
+/**
+ * True when the entries are one street that was there, went and came back at the same spot:
+ * they follow each other in time and every two of them lie within `SAME_STREET_AGAIN_M`.
+ * An entry without geometry lies nowhere, so it lies together with nothing.
+ */
+export function isSameStreetAgain(entries: Street[]): boolean {
+  if (!followEachOther(entries)) return false;
+  for (let i = 0; i < entries.length; i++) {
+    for (let j = i + 1; j < entries.length; j++) {
+      const apart = metresBetween(entries[i], entries[j]);
+      if (apart === undefined || apart > SAME_STREET_AGAIN_M) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Decision F6: the entry meant by a name that the street list has two or more entries for, one
+ * after the other in time (Oostenburgermiddenstraat: 1820-1984, and again from 2005). `entries`
+ * are the entries that carry the name as their own name. The answer is the entry whose years hold
+ * `year`; when none does, the entry nearest in time, and of two that are as near the earlier one.
+ *
+ * The nearest in time is taken only for entries that lie together (`isSameStreetAgain`). The
+ * years of the street list are the years of the name in the registers, not of the place: the
+ * cattle market at the Cruquiusweg is listed from 1984 and was there from the 1880s. A photo of
+ * 1900 of that market is 11 years from the other Veemarkt of the list (1862-1889), 1.7 km away,
+ * and does not show it. For the same street built again a wrong guess costs a few metres; for
+ * two places far apart it puts the image in another part of the city, so there the years decide
+ * only when an entry holds them.
+ *
+ * Undefined when the rule does not apply: fewer than two entries, no year, entries whose years
+ * overlap (see `followEachOther`), or no entry that holds the year among entries far apart.
+ */
+export function entryOfItsTime(entries: Street[], year: number | undefined): Street | undefined {
+  if (year === undefined || !Number.isFinite(year) || !followEachOther(entries)) return undefined;
+  const yearsAway = (s: Street): number => (year < firstYearOf(s) ? firstYearOf(s) - year : year > lastYearOf(s) ? year - lastYearOf(s) : 0);
+  const nearest = [...entries].sort((a, b) => yearsAway(a) - yearsAway(b) || firstYearOf(a) - firstYearOf(b))[0];
+  if (yearsAway(nearest) === 0) return nearest;
+  return isSameStreetAgain(entries) ? nearest : undefined;
+}
+
 /** What is known about the image and the text when one of several streets with a name has to be chosen. */
 interface Choice {
   /** The compared form of the name as written. */
@@ -662,11 +772,21 @@ interface Choice {
  *     Such another street stays in the race only when the street list says until which year it
  *     had the name and the years of the image end before that year.
  * Still several, or several that only carry it as another name: no match.
+ *
+ * Decision F6 adds one case to step 1: when no carrier existed in the year of the image, and the
+ * name has entries of its own one after the other in time that lie together (one street built
+ * again), the entry nearest in time is meant (`entryOfItsTime`). Entries far apart: no match.
  */
 function oneStreet(carriers: Street[], choice: Choice): Street | undefined {
   const there = (s: Street): boolean => liesInWeesp(s) === choice.inWeesp;
   if (carriers.length <= 1) return carriers[0] && there(carriers[0]) ? carriers[0] : undefined;
   const left = carriers.filter((s) => existedIn(s, choice.year) && there(s));
+  if (left.length === 0) {
+    return entryOfItsTime(
+      carriers.filter((s) => there(s) && normaliseName(s.name) === choice.key),
+      choice.year,
+    );
+  }
   if (left.length <= 1) return left[0];
   const named = left.filter((s) => normaliseName(s.name) === choice.key);
   if (named.length !== 1) return undefined;

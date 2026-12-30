@@ -42,6 +42,17 @@
  *    its name, is that other building; a building that moved is the old one for an old image;
  *  - rule 4: when the title names a linked street and not the linked building, and the building
  *    lies far from that street, the record goes to the street.
+ *
+ * A second audit added (decisions F1 to F6):
+ *  - F1: a hand correction of `rules/place-overrides.tsv` decides, whatever the rules say;
+ *  - F2: a record of a museum whose only place is the museum's own building is not placed: the
+ *    building is where the object is kept, not what it shows (`isWhereItIsKept`);
+ *  - F3: a place label that is an area of `rules/areas.tsv` places the image in that area, when
+ *    no street or building can show it. The Amsterdamse Bos is an area of Amsterdam, also when
+ *    the record says "Amstelveen";
+ *  - F4: a text that names exactly two streets that cross is placed at the crossing (`crossingOf`);
+ *  - F5: rule 5b gives way to a street or building that the place labels name;
+ *  - F6: a link to one of two entries of a street name goes to the entry of the image's years.
  */
 import { promises as fsp } from 'node:fs';
 import { join } from 'node:path';
@@ -63,8 +74,11 @@ import {
 } from '../geo/streets.ts';
 import { centroid, distanceM, lineMidpoint, spreadM } from '../lib/geo.ts';
 import type { ImageRecord, PlaceHint, Placement } from '../schema.ts';
+import { AMSTERDAMSE_BOS, loadAreas, type AreaTable } from './areas.ts';
 import {
   MOVED_BUILDINGS,
+  entryOfItsTime,
+  isSameStreetAgain,
   findPlacesWithDoubts,
   firstMention,
   houseNumberAfterStreet,
@@ -73,11 +87,14 @@ import {
   isOtherTown,
   nameOfKnownArea,
   nearestOnStreet,
+  otherTownsIn,
+  pointOfKnownArea,
   titleNamesOtherTown,
   type AreaMatch,
   type ImageYears,
   type TextMatch,
 } from './matcher.ts';
+import { loadOverrides, unknownOverrideIds, type PlaceOverride, type PlaceOverrides } from './overrides.ts';
 
 export interface PlaceContext {
   streets: StreetIndex;
@@ -97,6 +114,13 @@ export interface PlaceContext {
    * from `geocoder` as before, every address point is kept, and a street without a line has no position.
    */
   addresses?: AddressBook;
+  /**
+   * The area table of `rules/areas.tsv` (decision F3). Without it a place label that names a
+   * neighbourhood, a polder or a water places nothing, as before the decision.
+   */
+  areas?: AreaTable;
+  /** The hand corrections of `rules/place-overrides.tsv` (decision F1). Without it no image is corrected. */
+  overrides?: PlaceOverrides;
 }
 
 export interface PlaceResult {
@@ -113,6 +137,14 @@ export const MAX_HISGIS_POINTS = 20;
 export const MAX_HISGIS_SPREAD_M = 50;
 /** Rule 6: several places count as one spot when none is farther than this from their centre. */
 export const MAX_PLACES_SPREAD_M = 250;
+/** Decision F3: several areas count as one when the point of none is farther than this from their centre. */
+export const MAX_AREAS_SPREAD_M = 750;
+/** Decision F4: two streets cross when their lines come this near to each other. */
+export const CROSSING_M = 15;
+/** Decision F4: the spots where two streets come that near are one crossing when none is farther than this from their centre. */
+export const ONE_CROSSING_M = 100;
+/** Decision F2: a placement this near to the point of a building stands on that building. */
+export const SAME_SPOT_M = 25;
 
 /** The values of `why`. A placed image has one of the first group, an unplaced image one of the second. */
 export const WHY = {
@@ -129,7 +161,11 @@ export const WHY = {
   streetFarPoint: 'linked street, address point far from the street',
   streetFarBuilding: 'linked street, building far from the street in the title',
   text: (field: TextField): string => `text: ${field}`,
+  /** Decision F1. Also the reason of an image that a correction keeps off the map. */
+  handCorrection: 'hand correction',
 
+  /** Decision F2. */
+  kept: 'place is where the object is kept',
   several: 'several places',
   none: 'no place',
   ambiguous: 'ambiguous name',
@@ -426,6 +462,8 @@ export async function loadPlaceContext(dirs: GeoDirs = GEO_DIRS): Promise<PlaceC
     wikidataCoords: await loadWikidataCoords(dirs),
     nameUntil: (streetUri, name) => nameYears.get(streetUri)?.get(name),
     addresses: await loadAddressBook(streets, dirs),
+    areas: await loadAreas(),
+    overrides: await loadOverrides(),
   };
 }
 
@@ -540,6 +578,7 @@ function streetOfItem(streets: StreetIndex, qid: string, year: number | undefine
  * Every street of the list that the record is linked to, by its address or by a Wikidata item,
  * once, in the order of the links. A link to a street that took the name of an older place is
  * not followed for an image from before that street (`lastYear` is the last year of the image).
+ * A link to one of two entries of a street name goes to the entry of the image's years (`entryOfLink`).
  */
 function linkedStreets(hints: PlaceHint[], ctx: PlaceContext, year: number | undefined, lastYear: number | undefined): Street[] {
   const linked: Street[] = [];
@@ -553,11 +592,59 @@ function linkedStreets(hints: PlaceHint[], ctx: PlaceContext, year: number | und
       if (qid !== undefined) street = streetOfItem(ctx.streets, qid, year);
     }
     if (street !== undefined && isOlderPlace(street, lastYear)) continue;
+    if (street !== undefined) street = entryOfLink(street, ctx.streets, year);
     if (street === undefined || seen.has(street.uri)) continue;
     seen.add(street.uri);
     linked.push(street);
   }
   return linked;
+}
+
+/**
+ * Decision F6 for a link: the street list has two entries for some names, one after the other in
+ * time (Oostenburgermiddenstraat: the street of 1820-1984, and the street built in 2005), and the
+ * archive links images of 1900 to the entry of 2005. The link then goes to the entry whose years
+ * hold the year of the image, or, for one street built again at the same spot, the nearest in
+ * time. An image without a year keeps its link, and so does an image whose years no entry holds
+ * when the entries lie far apart (`entryOfItsTime`).
+ */
+function entryOfLink(street: Street, streets: StreetIndex, year: number | undefined): Street {
+  if (year === undefined) return street;
+  return entryOfItsTime(entriesOfName(street, streets), year) ?? street;
+}
+
+/** Every entry of the street list that has the name of this street as its own name, this street among them. */
+function entriesOfName(street: Street, streets: StreetIndex): Street[] {
+  const name = normaliseName(street.name);
+  const entries = new Map<string, Street>([[street.uri, street]]);
+  for (const s of streets.byName(name)) {
+    if (normaliseName(s.name) === name) entries.set(s.uri, s);
+  }
+  return [...entries.values()];
+}
+
+/**
+ * The position of a house number of a street (`geocode`), also when the street is one of two
+ * entries of a name (decision F6). The address tables file the houses of the old
+ * Oostenburgermiddenstraat partly under the entry of 1820-1984 and partly under the entry of
+ * 2005. So when the entry of the image's years does not know the number, the other entries are
+ * asked, and only a historical table may answer: today's register under the entry of 2005 has
+ * the numbers of the new street, which are other houses.
+ *
+ * Only for one street built again at the same spot (`isSameStreetAgain`). Two places far apart
+ * with one name (the two Veemarkt entries, 1.7 km) do not share their houses.
+ */
+function geocodeOnStreet(ctx: PlaceContext, street: Street, number: string, year: number | undefined): Found | undefined {
+  const found = geocode(ctx, street.uri, number, year);
+  if (found !== undefined) return found;
+  const entries = entriesOfName(street, ctx.streets);
+  if (!isSameStreetAgain(entries)) return undefined;
+  for (const other of entries) {
+    if (other.uri === street.uri) continue;
+    const there = geocode(ctx, other.uri, number, year);
+    if (there?.method === 'housenumber-hist') return there;
+  }
+  return undefined;
 }
 
 /**
@@ -721,7 +808,14 @@ interface LinkedAddress {
   /** True when the title names this building or structure. */
   inTitle: boolean;
 }
-interface LinkedArea { point: Pos; areaKey: string; areaName: string; why: string }
+interface LinkedArea {
+  point: Pos;
+  areaKey: string;
+  areaName: string;
+  why: string;
+  /** The names under which the record links this area. A place label that repeats one of them names the area, nothing else. */
+  labels: string[];
+}
 /** Why the linked buildings and structures of a record give no address, when they are there but cannot be used. */
 type NoAddress = 'apart' | 'no position';
 
@@ -771,6 +865,7 @@ function linkedPlaces(
   lastYear: number | undefined,
 ): { address?: LinkedAddress; area?: LinkedArea; noAddress?: NoAddress } {
   let area: LinkedArea | undefined;
+  const labelsOf = (...names: (string | undefined)[]): string[] => names.filter((name): name is string => name !== undefined && name !== '');
   const structures: { point: Pos; method: 'building' | 'coords'; why: string; names: string[] }[] = [];
   /** Names of linked items of which nothing is known but the name. */
   const withoutPosition: string[] = [];
@@ -781,7 +876,7 @@ function linkedPlaces(
     const b = ctx.buildings.adamlinkBuilding(hint.uri);
     if (b === undefined || !isPos(b.point)) continue;
     if (isAreaOfBuildingList(b.name)) {
-      area ??= { point: b.point, areaKey: hint.uri, areaName: b.name, why: WHY.area };
+      area ??= { point: b.point, areaKey: hint.uri, areaName: b.name, why: WHY.area, labels: labelsOf(b.name) };
       continue;
     }
     structures.push({ point: beforeTheMove(hint.uri, b.point, streets, lastYear, ctx) ?? b.point, method: 'building', why: WHY.building, names: [b.name] });
@@ -804,14 +899,22 @@ function linkedPlaces(
       continue;
     }
     const name = ctx.buildings.adamlinkBuilding(listed.uri)?.name ?? item.label ?? '';
-    if (isAreaOfBuildingList(name)) area ??= { point: listed.point, areaKey: listed.uri, areaName: name, why: WHY.wikidataArea };
+    if (isAreaOfBuildingList(name)) area ??= { point: listed.point, areaKey: listed.uri, areaName: name, why: WHY.wikidataArea, labels: labelsOf(name, item.label) };
     else structures.push({ point: listed.point, method: 'building', why: WHY.wikidataBuilding, names: item.label === undefined ? [name] : [name, item.label] });
   }
   for (const item of unlisted) {
     const areaKey = `wd:${item.qid}`;
+    // An area of the table (decision F3): its position there goes before the one of Wikidata,
+    // which puts the Noordzeekanaal near Velsen and the Kostverlorenvaart beside the canal.
+    const inTable = ctx.areas?.byKey(areaKey);
+    if (inTable !== undefined) {
+      area ??= { point: [inTable.point[0], inTable.point[1]], areaKey, areaName: inTable.areaName, why: WHY.wikidataArea, labels: labelsOf(inTable.areaName, item.label) };
+      continue;
+    }
     const byHand = AREA_POINTS.get(item.qid);
     if (byHand !== undefined) {
-      area ??= { point: byHand, areaKey, areaName: nameOfKnownArea(areaKey) ?? item.label ?? item.qid, why: WHY.wikidataArea };
+      const areaName = nameOfKnownArea(areaKey) ?? item.label ?? item.qid;
+      area ??= { point: byHand, areaKey, areaName, why: WHY.wikidataArea, labels: labelsOf(areaName, item.label) };
       continue;
     }
     const point = ctx.wikidataCoords?.get(item.qid);
@@ -821,8 +924,12 @@ function linkedPlaces(
     }
     // Only a name that says "something built" makes an address; a water, a neighbourhood and
     // an item without a telling name are an area.
-    if (item.label !== undefined && isStructureName(item.label)) structures.push({ point, method: 'coords', why: WHY.wikidataCoords, names: [item.label] });
-    else area ??= { point, areaKey, areaName: nameOfKnownArea(areaKey) ?? item.label ?? item.qid, why: WHY.wikidataArea };
+    if (item.label !== undefined && isStructureName(item.label)) {
+      structures.push({ point, method: 'coords', why: WHY.wikidataCoords, names: [item.label] });
+    } else {
+      const areaName = nameOfKnownArea(areaKey) ?? item.label ?? item.qid;
+      area ??= { point, areaKey, areaName, why: WHY.wikidataArea, labels: labelsOf(areaName, item.label) };
+    }
   }
   if (structures.length === 0) return { area };
 
@@ -884,6 +991,12 @@ function placesOfField(
   let doubt = false;
   for (const hint of hints) {
     if (hint.type !== 'text' || hint.field !== field || typeof hint.text !== 'string') continue;
+    // A place label that is an area of the table (decision F3) names that area and nothing else.
+    const inTable = field === 'place-label' ? ctx.areas?.byName(normaliseName(hint.text)) : undefined;
+    if (inTable !== undefined) {
+      if (!areas.some((a) => a.areaKey === inTable.areaKey)) areas.push({ areaKey: inTable.areaKey, areaName: inTable.areaName, matched: hint.text, point: [inTable.point[0], inTable.point[1]] });
+      continue;
+    }
     const found = findPlacesWithDoubts(hint.text, ctx, years);
     for (const area of found.areas) {
       if (!areas.some((a) => a.areaKey === area.areaKey)) areas.push(area);
@@ -910,8 +1023,10 @@ function placesOfField(
   return { matches, areas, doubt };
 }
 
-/** The position of an area named in the text: the one set by hand, else where the table of Wikidata positions puts it, else its own point. */
+/** The position of an area named in the text: the one of the area table or set by hand, else where the table of Wikidata positions puts it, else its own point. */
 function pointOfArea(area: AreaMatch, ctx: PlaceContext): Pos | undefined {
+  const inTable = ctx.areas?.byKey(area.areaKey);
+  if (inTable !== undefined) return [inTable.point[0], inTable.point[1]];
   const qid = area.areaKey.startsWith('wd:') ? qidOf(area.areaKey) : undefined;
   const byHand = qid === undefined ? undefined : AREA_POINTS.get(qid);
   if (byHand !== undefined) return [byHand[0], byHand[1]];
@@ -921,13 +1036,64 @@ function pointOfArea(area: AreaMatch, ctx: PlaceContext): Pos | undefined {
 }
 
 /**
+ * Decision F4: the crossing of two streets, when their lines come within 15 m of each other at
+ * one spot. The answer is half way between the two lines where they are nearest.
+ *
+ * Undefined when the lines never come that near (two streets side by side, a block apart), and
+ * when they do so at spots far apart: a quay and the street behind it that touch at both ends, or
+ * two streets that run along each other. Then the names do not say one spot.
+ */
+export function crossingOf(a: Street, b: Street): Pos | undefined {
+  const linesOf = (street: Street): Pos[][] => (street.lines ?? []).filter((line) => line.length > 0);
+  const near: { point: Pos; apart: number }[] = [];
+  // Where a corner point of one street lies near the other street.
+  const fromCorners = (of: Street, to: Street): void => {
+    for (const line of linesOf(of)) {
+      for (const corner of line) {
+        const nearest = nearestOnStreet(to, corner);
+        if (nearest !== undefined && nearest.distanceM <= CROSSING_M) {
+          near.push({ point: [(corner[0] + nearest.point[0]) / 2, (corner[1] + nearest.point[1]) / 2], apart: nearest.distanceM });
+        }
+      }
+    }
+  };
+  fromCorners(a, b);
+  fromCorners(b, a);
+  // Where two stretches cross between their corner points.
+  for (const lineA of linesOf(a)) {
+    for (let i = 1; i < lineA.length; i++) {
+      for (const lineB of linesOf(b)) {
+        for (let j = 1; j < lineB.length; j++) {
+          const cut = whereStretchesCross(lineA[i - 1], lineA[i], lineB[j - 1], lineB[j]);
+          if (cut !== undefined) near.push({ point: cut, apart: 0 });
+        }
+      }
+    }
+  }
+  if (near.length === 0 || spreadM(near.map((n) => n.point)) > ONE_CROSSING_M) return undefined;
+  return near.reduce((best, n) => (n.apart < best.apart ? n : best)).point;
+}
+
+/** The point where the stretch p1-p2 crosses the stretch q1-q2, when it does. */
+function whereStretchesCross(p1: Pos, p2: Pos, q1: Pos, q2: Pos): Pos | undefined {
+  const r: Pos = [p2[0] - p1[0], p2[1] - p1[1]];
+  const s: Pos = [q2[0] - q1[0], q2[1] - q1[1]];
+  const cross = r[0] * s[1] - r[1] * s[0];
+  if (cross === 0) return undefined; // side by side
+  const t = ((q1[0] - p1[0]) * s[1] - (q1[1] - p1[1]) * s[0]) / cross;
+  const u = ((q1[0] - p1[0]) * r[1] - (q1[1] - p1[1]) * r[0]) / cross;
+  if (t < 0 || t > 1 || u < 0 || u > 1) return undefined;
+  return [p1[0] + t * r[0], p1[1] + t * r[1]];
+}
+
+/**
  * Rule 6 for the places of one field. `mayBeAddress` is false for a record whose address points
  * were refused: then only streets count.
  */
 function placeFromText(matches: TextMatch[], field: TextField, linked: Street[], ctx: PlaceContext, year: number | undefined, mayBeAddress: boolean): PlaceResult {
   const spots: Spot[] = matches.map((match) => {
     const street = match.streetUri === undefined ? undefined : ctx.streets.byUri.get(match.streetUri);
-    const numbered = mayBeAddress && street && match.houseNumber !== undefined ? geocode(ctx, street.uri, match.houseNumber, year) : undefined;
+    const numbered = mayBeAddress && street && match.houseNumber !== undefined ? geocodeOnStreet(ctx, street, match.houseNumber, year) : undefined;
     const buildingPoint = mayBeAddress ? pointOfBuilding(match, ctx.buildings) : undefined;
     return { match, street, numbered, buildingPoint, fixed: numbered ? [numbered.lon, numbered.lat] : buildingPoint };
   });
@@ -943,6 +1109,16 @@ function placeFromText(matches: TextMatch[], field: TextField, linked: Street[],
   const positionOf = (street: Street): Pos | undefined => streetPosition(street, ctx, saysThePlace || linked.includes(street));
   const roughPositionOf = (street: Street): Pos | undefined => streetPosition(street, ctx);
   const canBeShown = (spot: Spot): boolean => spot.fixed !== undefined || (spot.street !== undefined && positionOf(spot.street) !== undefined);
+
+  // Decision F4: exactly two streets, neither with a house number or a building, that cross: the
+  // image is at the crossing, whichever of the two it shows. The street named first goes first.
+  if (spots.length === 2 && spots.every((s) => s.street !== undefined && s.fixed === undefined)) {
+    const crossing = crossingOf(spots[0].street!, spots[1].street!);
+    if (crossing !== undefined) {
+      const uris = distinct([spots[0].street!.uri, spots[1].street!.uri, ...linked.map((s) => s.uri)]);
+      return { placement: onStreet(crossing, uris), why: WHY.text(field) };
+    }
+  }
 
   let chosen = spots[0];
   if (spots.length > 1) {
@@ -999,15 +1175,165 @@ function numberInTitle(title: string, street: Street, hints: PlaceHint[], ctx: P
 // Utrecht. The map books of the city and of the hospitals show plots in the city: those are read.
 const MAP_BOOK_SHEET = /(?<![\p{L}])kaartboek(?:\s+[\p{L}\p{N}]+)?\s+van\s+het\s+Burgerweeshuis(?![\p{L}])/iu;
 
+/**
+ * Decision F5: does the street or building that the labels name lie at the linked area? Within
+ * 2 km of the marker of the area, for a street measured where it comes nearest. Without this
+ * check a namesake wins from the area: "Sluispad" and "Molenpad" next to "Nieuwendam" are paths
+ * of that village, and the street list knows only a Sluispad 12 km away and the Molenpad in the
+ * centre. Two kilometres is wide on purpose: the marker of the IJ stands at the Central Station,
+ * and the Westerdoksdijk and the Zeeburgerdijk both lie at the IJ.
+ */
+export const AT_THE_AREA_M = 2000;
+
+function liesAt(placement: Placement, areaPoint: Pos, ctx: PlaceContext): boolean {
+  let nearest = distanceM(placement.lon, placement.lat, areaPoint[0], areaPoint[1]);
+  const street = placement.precision === 'street' && placement.streetUris.length > 0 ? ctx.streets.byUri.get(placement.streetUris[0]) : undefined;
+  const onLine = street === undefined ? undefined : nearestOnStreet(street, areaPoint)?.distanceM;
+  if (onLine !== undefined && onLine < nearest) nearest = onLine;
+  return nearest <= AT_THE_AREA_M;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Decision F2: where the object is kept
+
+/** A museum whose records are read, and its own building in the lists. */
+interface Keeper {
+  /** The `source` of the records of this museum. */
+  source: string;
+  /** The names under which records and titles name the building. */
+  names: readonly string[];
+  wikidata: string;
+  building: string;
+}
+
+/**
+ * The museums that name their own building as the place of objects they keep. The Rijksmuseum
+ * does so for the posters of its exhibitions, for photographs of its paintings and for articles
+ * about its collection: 914 records stood on the pin of the museum, 683 of them posters.
+ */
+export const KEEPERS: readonly Keeper[] = [
+  { source: 'rijksmuseum', names: ['Rijksmuseum Amsterdam', 'Rijksmuseum', 'Rijks Museum', 'Rijks-Museum'], wikidata: 'Q190804', building: 'https://adamlink.nl/geo/building/rijksmuseum/1223' },
+];
+
+/** "coll. Rijksmuseum", "collectie van het Rijksmuseum": the words before a name that say who keeps the object. */
+const AS_THE_COLLECTION = /(?<![\p{L}])coll(?:ectie)?\.?[ \t]+(?:van[ \t]+)?(?:het[ \t]+)?$/iu;
+
+/** True when the title names the building as what the image shows, not only as the collection that keeps the object. */
+function titleNamesBuilding(title: string, names: readonly string[]): boolean {
+  const pattern = new RegExp(`(?<![\\p{L}\\p{N}])(?:${names.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\p{L}\\p{N}])`, 'giu');
+  for (const m of title.matchAll(pattern)) {
+    if (!AS_THE_COLLECTION.test(title.slice(0, m.index))) return true;
+  }
+  return false;
+}
+
+/**
+ * Decision F2: true when the record of a museum was placed on the museum's own building and
+ * that building is its only place. The building is then where the object is kept, not what the
+ * image shows, and the record stays off the map.
+ *
+ * "Its only place": every link and every place label of the record is the museum. A record that
+ * also links a street, a square or another building keeps its place. So does a record whose
+ * title names the building ("Gezicht op het Rijksmuseum te Amsterdam", "Zaal 225 van het
+ * Rijksmuseum"): that image shows it. Two kinds of title do not count:
+ *  - the title of a poster. It is the text printed on the poster, and names the museum as the
+ *    place of the exhibition ("Tekeningen van Rembrandt ... Rijksmuseum Amsterdam, rechter
+ *    hoofdingang"); the poster shows something else;
+ *  - a title that names the museum as the collection ("..., coll. Rijksmuseum").
+ */
+export function isWhereItIsKept(r: ImageRecord, placed: PlaceResult, ctx: PlaceContext): boolean {
+  const keeper = KEEPERS.find((k) => k.source === r.source);
+  const placement = placed.placement;
+  if (keeper === undefined || placement === undefined || placement.precision !== 'address') return false;
+  const building = ctx.buildings.adamlinkBuilding(keeper.building)?.point;
+  if (!isPos(building) || distanceM(placement.lon, placement.lat, building[0], building[1]) > SAME_SPOT_M) return false;
+  const names = new Set(keeper.names.map((name) => normaliseName(name)));
+  for (const hint of r.placeHints ?? []) {
+    if (hint.type === 'wikidata') {
+      if (qidOf(hint.qid) !== keeper.wikidata) return false;
+    } else if (hint.type === 'adamlink-building') {
+      if (hint.uri !== keeper.building) return false;
+    } else if (hint.type === 'text') {
+      if ((hint.field === 'place-label' || hint.field === 'category') && typeof hint.text === 'string' && !names.has(normaliseName(hint.text))) return false;
+    } else {
+      return false; // a street, an address point or coordinates: another place
+    }
+  }
+  return r.kind === 'poster' || !titleNamesBuilding(r.title ?? '', keeper.names);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Decision F1: hand corrections
+
+/**
+ * The place that a hand correction gives. A correction that cannot be carried out (a street that
+ * is not in the street list or has no position there, an area that is in no table, a point
+ * outside the box of the map, which is a slip of the hand) keeps the image off the map: somebody
+ * found its place wrong, and the rules would put it back there.
+ */
+function corrected(o: PlaceOverride, ctx: PlaceContext): PlaceResult {
+  const why = WHY.handCorrection;
+  if (o.action === 'street') {
+    const street = ctx.streets.byUri.get(o.streetUri);
+    const position = street === undefined ? undefined : streetPosition(street, ctx);
+    return position === undefined ? { why } : { placement: onStreet(position, [o.streetUri]), why };
+  }
+  if (o.action === 'point') return inBox(o.lon, o.lat) ? { placement: address('coords', [o.lon, o.lat], []), why } : { why };
+  if (o.action === 'area') {
+    const inTable = ctx.areas?.byKey(o.areaKey);
+    const point = inTable?.point ?? pointOfKnownArea(o.areaKey);
+    const name = inTable?.areaName ?? nameOfKnownArea(o.areaKey);
+    return point === undefined || name === undefined ? { why } : { placement: inArea([point[0], point[1]], o.areaKey, name, []), why };
+  }
+  return { why };
+}
+
+/**
+ * What to tell whoever keeps the list of hand corrections, after every record has been placed:
+ * the ids that no record had, and the corrections that could not be carried out.
+ */
+export function overrideReport(ctx: PlaceContext): { unknownIds: string[]; notCarriedOut: string[] } {
+  const overrides = ctx.overrides;
+  if (overrides === undefined) return { unknownIds: [], notCarriedOut: [] };
+  const notCarriedOut: string[] = [];
+  for (const o of overrides.byId.values()) {
+    if (o.action !== 'off' && corrected(o, ctx).placement === undefined) {
+      notCarriedOut.push(`${o.id}: ${o.action === 'street' ? `the street ${o.streetUri} is not in the street list or has no position` : o.action === 'area' ? `the area ${o.areaKey} is in no table` : `the point ${o.lon},${o.lat} lies outside the map`}`);
+    }
+  }
+  return { unknownIds: unknownOverrideIds(overrides), notCarriedOut };
+}
+
 /** The place of one image, or the reason why it has none. */
 export function placeRecord(r: ImageRecord, ctx: PlaceContext): PlaceResult {
+  // A hand correction decides (decision F1). The rules are not asked: their answer was found wrong.
+  const correction = ctx.overrides?.byId.get(r.id);
+  if (correction !== undefined) {
+    ctx.overrides?.seen.add(r.id);
+    return corrected(correction, ctx);
+  }
+  const placed = placeByRules(r, ctx);
+  return isWhereItIsKept(r, placed, ctx) ? { why: WHY.kept } : placed;
+}
+
+/** The compared form of the one other town that does not take an image of the Amsterdamse Bos off the map. */
+const TOWN_OF_THE_BOS = normaliseName('Amstelveen');
+
+/** The place that the rules of the head of this file give. */
+function placeByRules(r: ImageRecord, ctx: PlaceContext): PlaceResult {
   const hints = r.placeHints ?? [];
   const title = r.title ?? '';
   const year = middleYear(r);
   const lastYear = r.yearTo ?? r.yearFrom;
 
+  // Decision F3: a record with the place label "Amsterdamse Bos" (or "Bosbaan (Amstelveen)") is
+  // of an area of Amsterdam, although most of the park lies in Amstelveen and the archive labels
+  // it so. For such a record Amstelveen is not another town; every other town still is.
+  const inBos = hints.some((h) => h.type === 'text' && h.field === 'place-label' && typeof h.text === 'string' && ctx.areas?.byName(normaliseName(h.text))?.areaKey === AMSTERDAMSE_BOS);
+  const townsInTitle = otherTownsIn(title).filter((town) => !(inBos && town === TOWN_OF_THE_BOS));
+
   // A title that says the image shows another town: no link and no name can place it in Amsterdam.
-  if (titleNamesOtherTown(title)) return { why: WHY.otherTown };
+  if (titleNamesOtherTown(title) && !(inBos && townsInTitle.length === 0)) return { why: WHY.otherTown };
 
   const linked = primaryFirst(linkedStreets(hints, ctx, year, lastYear), title, ctx);
   const streetUris = linked.map((s) => s.uri);
@@ -1041,7 +1367,7 @@ export function placeRecord(r: ImageRecord, ctx: PlaceContext): PlaceResult {
     for (const street of linked) {
       const number = numberInTitle(title, street, hints, ctx);
       if (number === undefined) continue;
-      const found = geocode(ctx, street.uri, number, year);
+      const found = geocodeOnStreet(ctx, street, number, year);
       if (found === undefined) continue;
       const uris = [street.uri, ...streetUris.filter((uri) => uri !== street.uri)];
       return { placement: address(found.method, [found.lon, found.lat], uris, { houseNumber: found.number }), why: WHY.houseNumber };
@@ -1076,7 +1402,7 @@ export function placeRecord(r: ImageRecord, ctx: PlaceContext): PlaceResult {
       return { placement: onStreet(position, streetUris), why };
     }
     // Every linked "street" is the name of another town (the street list has a Diemen): the record is of that town.
-    if (linked.every((street) => isOtherTown(street.name))) return { why: WHY.otherTown };
+    if (!inBos && linked.every((street) => isOtherTown(street.name))) return { why: WHY.otherTown };
   }
 
   // The object lies outside Amsterdam: a street name in its caption is a street somewhere else.
@@ -1086,8 +1412,26 @@ export function placeRecord(r: ImageRecord, ctx: PlaceContext): PlaceResult {
   // link is then one of several places too, and its place labels repeat the links: neither is used.
   const linksRefused = mayBeAddress && places.noAddress !== undefined;
 
+  // A photograph shows the years it was made in; a print, a drawing or a painting may show an earlier time.
+  const years: ImageYears = { yearFrom: r.yearFrom, yearTo: r.yearTo, showsOwnTime: r.kind === 'photo' || r.kind === 'postcard' };
+
   // 5b. A linked water, neighbourhood, park or other area.
-  if (places.area && !linksRefused) return { placement: inArea(places.area.point, places.area.areaKey, places.area.areaName, streetUris), why: places.area.why };
+  if (places.area && !linksRefused) {
+    // Decision F5: a street or a building beats an area. When the other place labels of the
+    // record name one (or several that lie together, or two streets that cross), the image goes
+    // there: "'s Lands Zeemagazijn" on Kattenburg, the Schreierstoren at the IJ. A label that
+    // repeats the name of the linked area says nothing more: "Amstel (rivier)" is not the street Amstel.
+    // The street or building must lie at the area (`liesAt`); else the area stays.
+    const ofTheArea = new Set(places.area.labels.map((name) => normaliseName(name)));
+    const otherLabels = hints.filter((h) => h.type === 'text' && h.field === 'place-label' && typeof h.text === 'string' && !ofTheArea.has(normaliseName(h.text)));
+    const found = placesOfField(otherLabels, 'place-label', ctx, years);
+    const matches = mayBeAddress ? found.matches : found.matches.filter((m) => m.streetUri !== undefined);
+    if (matches.length > 0) {
+      const placed = placeFromText(matches, 'place-label', linked, ctx, year, mayBeAddress);
+      if (placed.placement !== undefined && liesAt(placed.placement, places.area.point, ctx)) return placed;
+    }
+    return { placement: inArea(places.area.point, places.area.areaKey, places.area.areaName, streetUris), why: places.area.why };
+  }
 
   // 6. Text. A record whose place label is another town is about that town.
   let doubt = false;
@@ -1095,14 +1439,15 @@ export function placeRecord(r: ImageRecord, ctx: PlaceContext): PlaceResult {
   // and building names in its caption are namesakes more often than not ("aan de Achterweg" in Castricum).
   const readText = !MAP_BOOK_SHEET.test(title);
   for (const hint of hints) {
-    if (hint.type === 'text' && hint.field === 'place-label' && typeof hint.text === 'string' && isOtherTown(hint.text)) return { why: WHY.otherTown };
+    if (!inBos && hint.type === 'text' && hint.field === 'place-label' && typeof hint.text === 'string' && isOtherTown(hint.text)) return { why: WHY.otherTown };
   }
-  // A photograph shows the years it was made in; a print, a drawing or a painting may show an earlier time.
-  const years: ImageYears = { yearFrom: r.yearFrom, yearTo: r.yearTo, showsOwnTime: r.kind === 'photo' || r.kind === 'postcard' };
   let named: { field: TextField; areas: AreaMatch[] } | undefined;
   let notShown = false;
   for (const field of readText ? TEXT_FIELDS : []) {
     if (linksRefused && field === 'place-label') continue;
+    // The streets around the Amsterdamse Bos are streets of Amstelveen, and the street list has
+    // namesakes in the city: for a record of the Bos only its labels are read for a street.
+    if (inBos && (field === 'title' || field === 'description')) continue;
     const found = placesOfField(hints, field, ctx, years);
     if (found.doubt) doubt = true;
     const matches = mayBeAddress ? found.matches : found.matches.filter((m) => m.streetUri !== undefined);
@@ -1127,9 +1472,30 @@ export function placeRecord(r: ImageRecord, ctx: PlaceContext): PlaceResult {
   // coarsest place there is: the first field that names one decides, and two areas in it cannot
   // be told apart.
   if (named !== undefined) {
-    if (named.areas.length > 1) return { why: WHY.several };
-    const point = pointOfArea(named.areas[0], ctx);
-    if (point) return { placement: inArea(point, named.areas[0].areaKey, named.areas[0].areaName, streetUris), why: WHY.text(named.field) };
+    // Decision F3: several areas that lie together ("Haveneiland" and "IJburg", "Kadijken" and
+    // "Oostelijke Eilanden") are one place, shown as the first one named. Apart, or one of them
+    // without a position: cannot tell.
+    const together = (list: AreaMatch[]): boolean => {
+      const points = list.map((a) => pointOfArea(a, ctx));
+      return points.every(isPos) && spreadM(points) <= MAX_AREAS_SPREAD_M;
+    };
+    let areas = named.areas;
+    if (areas.length > 1 && !together(areas)) {
+      // The IJ is a water of ten kilometres and the Bijlmermeer a polder of five. Next to a smaller
+      // area of the table they only say on which side of it the image was made: "Afgesloten IJ" and
+      // "NDSM-terrein" is the NDSM-terrein, "Bijlmermeer" and "Gaasperpark" the Gaasperpark.
+      // Several smaller areas that lie apart have the large one in common: the image stays there.
+      const smaller = areas.filter((a) => nameOfKnownArea(a.areaKey) === undefined);
+      if (smaller.length > 0 && smaller.length < areas.length) areas = together(smaller) ? smaller : areas.filter((a) => !smaller.includes(a));
+      if (areas.length > 1 && !together(areas)) return { why: WHY.several };
+    }
+    const area = areas[0];
+    const point = pointOfArea(area, ctx);
+    // An area of the table is large, and a title can say that the image was made where it ends
+    // or beyond: "Het Noordzeekanaal bij IJmuiden", "Haarlemmervaart bij Halfweg, gemeente
+    // Haarlemmermeer". With another town in the title the marker of the area would be a wrong spot.
+    if (townsInTitle.length > 0 && ctx.areas?.byKey(area.areaKey) !== undefined) return { why: WHY.otherTown };
+    if (point) return { placement: inArea(point, area.areaKey, area.areaName, streetUris), why: WHY.text(named.field) };
   }
   if (notShown) return { why: WHY.noGeometry };
 

@@ -12,7 +12,7 @@ describe('paths', () => {
   it('ROOT is the repository root', () => {
     expect(isAbsolute(ROOT)).toBe(true);
     expect(existsSync(join(ROOT, 'settings.json'))).toBe(true);
-    expect(JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).workspaces).toEqual(['pipeline']);
+    expect(JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).workspaces).toEqual(['pipeline', 'web']);
   });
 
   it('the data folders are absolute and inside data/', () => {

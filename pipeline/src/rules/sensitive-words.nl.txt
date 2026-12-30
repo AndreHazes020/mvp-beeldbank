@@ -78,6 +78,13 @@ koloniale uitvoerhandel-tentoonstelling
 koloniale en uitvoertentoonstelling
 koloniale in - en uitvoerhandeltentoonstelling
 
+# De andere naam van dezelfde tentoonstelling, "Wereldtentoonstelling", staat niet in deze lijst:
+# het woord komt ook bij andere tentoonstellingen voor. Daarvoor zijn er twee regels in de code
+# (sensitive.ts). Gevoelig is ook: een beeld waarvan de jaren 1883 bevatten en waarvan de titel
+# of de beschrijving het woord "tentoonstelling" heeft; en een beeld uit welk jaar ook waarvan de
+# tekst de tentoonstelling met haar jaar noemt ("Wereldtentoonstelling van 1883", "l'exposition
+# coloniale d'Amsterdam en 1883").
+
 # Toegevoegd na de controle van de echte uitvoer, uit voorzorg. De teamleider beslist over deze
 # lijst: een regel weghalen zet de beelden weer te koop. Terechtstellingen, moord en lijken
 # stonden te koop omdat alleen "executie" in de lijst stond; de NSB en haar leider vallen voor

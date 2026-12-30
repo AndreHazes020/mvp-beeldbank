@@ -16,11 +16,19 @@
  *  - A Commons file that is not open is never used over an archive record that carries the
  *    archive's own copyright-free mark: that image keeps the archive's rights and gets no
  *    print file, and the file does not show up a second time.
+ *  - A joined image keeps what the archive record itself said about the rights
+ *    (`archiveRightsRaw`), next to the rights of the file. When that text names a rights holder
+ *    and no death year of a maker settles it, the image is not for sale (see `classify`).
  *  - Rijksmuseum records that share one picture: the first by number stays, the others go.
  *    When those records do not agree on the rights, the first that is not open stays instead.
+ *  - One picture from two sources: a Commons file that found no archive record and carries the
+ *    object number of a Rijksmuseum record that is kept is left out. The museum's record stays.
  *  - Every image then gets its place (`placeRecord`), whether it is on the map (a place, a
  *    year, and a picture kind), whether it is sensitive, the print sizes its file is sharp
  *    enough for, its frame button, its rights group and whether it is for sale.
+ *  - When every image has its place, the placement step is asked what became of the list of hand
+ *    corrections (`rules/place-overrides.tsv`): the ids on it that no record had, and the
+ *    corrections that could not be carried out. Both are printed and written in the stats.
  *
  * Memory: the records go through one at a time, read from and written to gzip files line by
  * line. Held in memory are the lookups of the placement step (most of what the stage uses), the
@@ -33,7 +41,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WORK, loadSettings } from './config.ts';
 import { openJsonlWriter, readJsonl, writeFileAtomic } from './lib/files.ts';
-import { WHY, loadPlaceContext, placeRecord } from './place/placement.ts';
+import { WHY, loadPlaceContext, overrideReport, placeRecord } from './place/placement.ts';
 import { yearsWithoutTypingError } from './rules/dates.ts';
 import { frameKindOf } from './rules/kind.ts';
 import { classify, loadHandChecked, parseIdList } from './rules/rights.ts';
@@ -74,6 +82,7 @@ const SALE_BLOCKS: Record<SaleBlock, true> = {
   sensitive: true,
   'after-1945-unchecked': true,
   'maker-rights': true,
+  'archive-names-holder': true,
   'setting-off': true,
 };
 const SIZE_CODES = Object.keys(SIZES_CM) as SizeCode[];
@@ -97,6 +106,19 @@ export interface MergeContext {
   handChecked: Set<string>;
   /** Archive image numbers of `do-not-join.txt`: the Commons file with such a number is another picture. */
   doNotJoin?: Set<string>;
+  /**
+   * What became of the list of hand corrections, to be asked after every record has been placed
+   * (`overrideReport` of the placement step). Without it nothing is reported.
+   */
+  corrections?: () => HandCorrections;
+}
+
+/** The report on the list of hand corrections of the placement step (decision F1). */
+export interface HandCorrections {
+  /** Ids on the list that no record of this run had: the record left its source, or the source was not read. */
+  unknownIds: string[];
+  /** Corrections that could not be carried out (a street that is not in the street list, an area in no table, a point outside the map), each as a line of text. Such an image is off the map. */
+  notCarriedOut: string[];
 }
 
 const DO_NOT_JOIN_FILE = fileURLToPath(new URL('./rules/do-not-join.txt', import.meta.url));
@@ -128,6 +150,7 @@ export async function loadMergeContext(log: (line: string) => void = () => {}): 
     sensitiveWords: loadSensitiveWords(),
     handChecked: loadHandChecked(),
     doNotJoin: loadDoNotJoin(),
+    corrections: () => overrideReport(lookups),
   };
 }
 
@@ -216,6 +239,11 @@ export interface Joined {
   commonsPageId?: number;
   /** True when the archive record had no date and the file's was taken. */
   yearsFromCommons: boolean;
+  /**
+   * Set when picture and rights are the file's: what the archive record itself said about the
+   * rights, which the record no longer shows, and whether that was the archive's copyright-free mark.
+   */
+  archiveRights?: { text: string; isMark: boolean };
 }
 
 function setOrDrop<K extends keyof ImageRecord>(target: ImageRecord, key: K, value: ImageRecord[K] | undefined): void {
@@ -231,7 +259,8 @@ function setOrDrop<K extends keyof ImageRecord>(target: ImageRecord, key: K, val
  * size, rights and licence. The credit is the archive's, with "via Wikimedia Commons".
  * An archive record without a date takes the date of the file. Of the death years of the maker
  * the later one is kept: the page at Commons often gives life years where the archive's link to
- * the person gives none, and the rights rule needs them.
+ * the person gives none, and the rights rule needs them. The rights text of the archive record
+ * is handed on separately (`archiveRights`), because the record now carries the file's.
  *
  * One case leaves the file's picture out: the file is not open, and the archive record carries
  * the archive's own copyright-free mark. Using the file would throw that mark away, so the image
@@ -261,8 +290,9 @@ export function joinCommons(archive: ImageRecord, file: ImageRecord): Joined {
   const deaths = [archive.makerDeathYear, file.makerDeathYear].filter((year): year is number => typeof year === 'number' && Number.isFinite(year));
   if (deaths.length > 0) record.makerDeathYear = Math.max(...deaths);
 
+  const archiveRights = { text: typeof archive.rightsRaw === 'string' ? archive.rightsRaw : '', isMark: archive.rightsOpen === true };
   const pageId = Number(file.sourceId);
-  return { record, usesFile, commonsPageId: Number.isSafeInteger(pageId) ? pageId : undefined, yearsFromCommons };
+  return { record, usesFile, commonsPageId: Number.isSafeInteger(pageId) ? pageId : undefined, yearsFromCommons, archiveRights };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -292,10 +322,14 @@ function hintsThatPlace(file: ImageRecord): PlaceHint[] {
 }
 
 /**
- * Reasons of the placement step that say the image shows another place than Amsterdam. Such a
- * record stays off the map: a street category on its Commons page does not bring it back.
+ * Reasons of the placement step that are its last word: the image stays off the map, and a street
+ * category on its Commons page does not bring it back.
+ *  - The image shows another place than Amsterdam (another town, coordinates outside the map).
+ *  - A hand correction keeps it off the map (decision F1). A correction is applied last: somebody
+ *    looked at this image and found its place wrong.
+ *  - Its only place is the building where the object is kept (decision F2).
  */
-const SHOWS_ANOTHER_PLACE: ReadonlySet<string> = new Set([WHY.otherTown, WHY.outside]);
+const STAYS_OFF_THE_MAP: ReadonlySet<string> = new Set([WHY.otherTown, WHY.outside, WHY.handCorrection, WHY.kept]);
 
 /**
  * The record with its years checked against its kind: a photo or postcard with a year before
@@ -326,16 +360,21 @@ function placeOf(r: ImageRecord, ctx: MergeContext): { placement?: Placement; wh
  * frame button, rights group and sale. A year that is a typing error is taken off first
  * (see `withoutTypingError`), so the image written can have fewer years than the record given.
  *
- * `joinedCommons` and `commonsPageId` are for an archive record that took the picture of a
- * Commons file. `fallback` is that file: when the archive record cannot be placed, the hints
+ * `joinedCommons`, `commonsPageId` and `archiveRights` are for an archive record that took the
+ * picture of a Commons file; the rights text of the archive record is written on the image as
+ * `archiveRightsRaw`. `fallback` is that file: when the archive record cannot be placed, the hints
  * the file adds (see `hintsThatPlace`) are tried, with the years of the image. Not when the
- * archive record was refused because it shows another town.
+ * archive record was refused for a reason that is the last word (see `STAYS_OFF_THE_MAP`).
  */
-export function finishImage(record: ImageRecord, ctx: MergeContext, o: { joinedCommons?: boolean; commonsPageId?: number; fallback?: ImageRecord } = {}): Finished {
+export function finishImage(
+  record: ImageRecord,
+  ctx: MergeContext,
+  o: { joinedCommons?: boolean; commonsPageId?: number; fallback?: ImageRecord; archiveRights?: { text: string; isMark: boolean } } = {},
+): Finished {
   const r = withoutTypingError(record);
   let placed = placeOf(r, ctx);
   let placeFromFallback = false;
-  if (placed.placement === undefined && o.fallback !== undefined && !SHOWS_ANOTHER_PLACE.has(placed.why)) {
+  if (placed.placement === undefined && o.fallback !== undefined && !STAYS_OFF_THE_MAP.has(placed.why)) {
     const hints = hintsThatPlace(o.fallback);
     const second = hints.length === 0 ? undefined : placeOf({ ...o.fallback, yearFrom: r.yearFrom, yearTo: r.yearTo, placeHints: hints }, ctx);
     if (second?.placement !== undefined) {
@@ -353,7 +392,14 @@ export function finishImage(record: ImageRecord, ctx: MergeContext, o: { joinedC
 
   const sensitive = isSensitive(r, ctx.sensitiveWords);
   const sizes = passingSizes(r.width, r.height);
-  const rights = classify(r, { settings: ctx.settings, sensitive, sizes, handChecked: ctx.handChecked, joinedCommons: o.joinedCommons === true });
+  const rights = classify(r, {
+    settings: ctx.settings,
+    sensitive,
+    sizes,
+    handChecked: ctx.handChecked,
+    joinedCommons: o.joinedCommons === true,
+    ...(o.archiveRights === undefined ? {} : { archiveRights: o.archiveRights }),
+  });
 
   const image: PlacedImage = {
     ...r,
@@ -366,6 +412,7 @@ export function finishImage(record: ImageRecord, ctx: MergeContext, o: { joinedC
     sizes,
     frameKind: frameKindOf(r.kind),
     ...(o.commonsPageId === undefined ? {} : { commonsPageId: o.commonsPageId }),
+    ...(o.archiveRights === undefined ? {} : { archiveRightsRaw: o.archiveRights.text }),
   };
   return { image, why: placed.why, offMap, placeFromFallback };
 }
@@ -453,6 +500,8 @@ export interface MergeStats {
     joinedTo: Partial<Record<SourceId, number>>;
     /** Files that are not open and met an archive record with the mark: the record kept its own rights, the file is left out. */
     keptArchiveRights: number;
+    /** Files without an archive record, left out because a Rijksmuseum record that is kept carries their number as its object number. */
+    sameAsRijksmuseum: number;
     /** Files written as an image of their own, and why: no image number, no archive record with that number, or a number of the do-not-join list. */
     ownImage: number;
     ownImageNoNumber: number;
@@ -470,7 +519,11 @@ export interface MergeStats {
     samePictureDropped: number;
     /** Shared pictures whose records do not agree on the rights: the kept record is one that is not open. */
     picturesRightsDiffer: number;
+    /** Kept records that carry the museum's object number. 0 means the record file is older than that field: run normalize:rijksmuseum again. */
+    withObjectNumber: number;
   };
+  /** What became of the list of hand corrections. Absent when the context of the run could not say. */
+  handCorrections?: HandCorrections;
 }
 
 function zeros<K extends string | number>(keys: readonly K[]): Record<K, number> {
@@ -582,6 +635,7 @@ function emptyStats(ctx: MergeContext): MergeStats {
       joined: 0,
       joinedTo: {},
       keptArchiveRights: 0,
+      sameAsRijksmuseum: 0,
       ownImage: 0,
       ownImageNoNumber: 0,
       ownImageNoArchiveRecord: 0,
@@ -589,7 +643,7 @@ function emptyStats(ctx: MergeContext): MergeStats {
       yearsFromCommons: 0,
       placeFromCommons: 0,
     },
-    rijksmuseum: { read: 0, picturesShared: 0, samePictureDropped: 0, picturesRightsDiffer: 0 },
+    rijksmuseum: { read: 0, picturesShared: 0, samePictureDropped: 0, picturesRightsDiffer: 0, withObjectNumber: 0 },
   };
 }
 
@@ -607,6 +661,16 @@ function checkSource(r: ImageRecord, source: SourceId): void {
 /** The address that tells two Rijksmuseum records have the same picture. */
 function pictureOf(r: ImageRecord): string | undefined {
   return hasText(r.printUrl) ? r.printUrl : hasText(r.thumbUrl) ? r.thumbUrl : undefined;
+}
+
+/**
+ * The museum's object number of a Rijksmuseum record ("KOG-AA-2-24-424"). The Rijksmuseum source
+ * writes it on its records as `objectNumber`, next to the fields every source has. A record file
+ * from before that has none; `MergeStats.rijksmuseum.withObjectNumber` then stays 0.
+ */
+function objectNumberOf(r: ImageRecord): string | undefined {
+  const value = (r as { objectNumber?: unknown }).objectNumber;
+  return hasText(value) ? value.trim() : undefined;
 }
 
 /**
@@ -682,12 +746,24 @@ export async function mergeRecords(inputs: MergeInputs, ctx: MergeContext, write
   commons.sameNumberDropped = dropped.size;
   /** Ids of the files that became part of an archive image. */
   const used = new Set<string>();
+  /**
+   * Object numbers of the Rijksmuseum records written so far. The drawings of the Atlas Amsterdam
+   * are on loan to the museum and were also photographed by the archive: the archive's image
+   * number on the Commons file is then the museum's object number. The Rijksmuseum comes before
+   * the Commons files in `SOURCE_ORDER`, so the set is complete when they are written.
+   */
+  const rijksmuseumNumbers = new Set<string>();
 
   for (const source of given) {
     if (source === 'commons-saa') {
       // What is left of the Commons copies: each an image of its own.
       for (const file of files) {
         if (dropped.has(file.id) || used.has(file.id)) continue;
+        // The same picture as a Rijksmuseum record that is kept: the exact number, nothing looser.
+        if (hasText(file.archiveImageNumber) && rijksmuseumNumbers.has(file.archiveImageNumber.trim())) {
+          commons.sameAsRijksmuseum++;
+          continue;
+        }
         commons.ownImage++;
         if (!hasText(file.archiveImageNumber)) commons.ownImageNoNumber++;
         else if (ctx.doNotJoin?.has(file.archiveImageNumber)) commons.ownImageNotJoined++;
@@ -725,6 +801,11 @@ export async function mergeRecords(inputs: MergeInputs, ctx: MergeContext, write
           }
           picturesWritten.add(picture);
         }
+        const objectNumber = objectNumberOf(r);
+        if (objectNumber !== undefined) {
+          stats.rijksmuseum.withObjectNumber++;
+          rijksmuseumNumbers.add(objectNumber);
+        }
       }
 
       if (isArchive(source)) {
@@ -734,7 +815,7 @@ export async function mergeRecords(inputs: MergeInputs, ctx: MergeContext, write
         if (file !== undefined && !used.has(file.id)) {
           used.add(file.id);
           const joined = joinCommons(r, file);
-          const done = finishImage(joined.record, ctx, { joinedCommons: joined.usesFile, commonsPageId: joined.commonsPageId, fallback: file });
+          const done = finishImage(joined.record, ctx, { joinedCommons: joined.usesFile, commonsPageId: joined.commonsPageId, fallback: file, archiveRights: joined.archiveRights });
           if (joined.usesFile) {
             commons.joined++;
             bump(commons.joinedTo as Record<string, number>, source);
@@ -752,6 +833,11 @@ export async function mergeRecords(inputs: MergeInputs, ctx: MergeContext, write
 
       await emit(finishImage(r, ctx));
     }
+  }
+  // Every record has its place now: only at this point is it known which ids of the list no record had.
+  if (ctx.corrections !== undefined) {
+    const report = ctx.corrections();
+    stats.handCorrections = { unknownIds: [...report.unknownIds], notCarriedOut: [...report.notCarriedOut] };
   }
   return stats;
 }
@@ -818,7 +904,31 @@ export async function runMerge(o: MergeOptions = {}): Promise<MergeStats> {
   await writer.close();
   await writeFileAtomic(statsPath, JSON.stringify(stats, null, 1));
   log(`${outPath}: ${stats.all.total} images, ${stats.all.onMap} on the map, ${stats.all.forSaleOnMap} of those for sale`);
+  for (const line of handCorrectionLines(stats)) log(line.charAt(0).toLowerCase() + line.slice(1));
   return stats;
+}
+
+/**
+ * What became of the list of hand corrections, in one or two lines. Nothing when the run could
+ * not say. An id that found no record is no error (the list says so), but whoever keeps the list
+ * has to see it: the correction does nothing.
+ */
+function handCorrectionLines(stats: MergeStats): string[] {
+  const report = stats.handCorrections;
+  if (report === undefined) return [];
+  const { unknownIds, notCarriedOut } = report;
+  if (unknownIds.length === 0 && notCarriedOut.length === 0) return ['Hand corrections: every id of the list found its record, and every correction was carried out'];
+  const lines: string[] = [];
+  if (unknownIds.length > 0) {
+    lines.push(`Hand corrections: ${unknownIds.length} ${unknownIds.length === 1 ? 'id' : 'ids'} of the list found no record in this run (${unknownIds.join(', ')})`);
+  }
+  if (notCarriedOut.length > 0) {
+    lines.push(
+      `Hand corrections: ${notCarriedOut.length} ${notCarriedOut.length === 1 ? 'correction' : 'corrections'} could not be carried out, ` +
+        `so ${notCarriedOut.length === 1 ? 'that image is' : 'those images are'} off the map: ${notCarriedOut.join('; ')}`,
+    );
+  }
+  return lines;
 }
 
 /** The main numbers as a table of plain text: one line per source, then the reasons and the join. */
@@ -860,9 +970,12 @@ export function summaryLines(stats: MergeStats): string[] {
     `Off the map: ${stats.all.offMap} (${list(stats.all.offMapBy)})`,
     `Without a place: ${stats.all.total - stats.all.withPlace} (${list(stats.all.unplaced)})`,
     `Commons copies of archive images: ${c.files} files, ${c.joined} joined to an archive record, ${c.keptArchiveRights} left out for the archive's own rights, ` +
-      `${c.sameNumberDropped} smaller copies left out, ${c.ownImage} images of their own (${c.ownImageNoNumber} without a number, ${c.ownImageNoArchiveRecord} without an archive record, ${c.ownImageNotJoined} on the do-not-join list)`,
+      `${c.sameNumberDropped} smaller copies left out, ${c.sameAsRijksmuseum} left out because a Rijksmuseum record that is kept has the same object number, ` +
+      `${c.ownImage} images of their own (${c.ownImageNoNumber} without a number, ${c.ownImageNoArchiveRecord} without an archive record, ${c.ownImageNotJoined} on the do-not-join list)`,
     `Rijksmuseum: ${stats.rijksmuseum.read} records, ${stats.rijksmuseum.samePictureDropped} left out because another record has the same picture ` +
-      `(${stats.rijksmuseum.picturesRightsDiffer} shared pictures with records that do not agree on the rights)`,
+      `(${stats.rijksmuseum.picturesRightsDiffer} shared pictures with records that do not agree on the rights); ` +
+      `${stats.rijksmuseum.withObjectNumber} of the ${stats.rijksmuseum.read - stats.rijksmuseum.samePictureDropped} kept records carry an object number`,
+    ...handCorrectionLines(stats),
   ];
 }
 

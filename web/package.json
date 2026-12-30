@@ -1,0 +1,38 @@
+{
+  "name": "photo-map-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck:tools": "tsc -p tsconfig.node.json --noEmit",
+    "fixture": "node e2e/make-fixture.mjs",
+    "e2e:selftest": "node e2e/harness-selftest.mjs",
+    "e2e:foundation": "node e2e/foundation.mjs",
+    "e2e": "npm run build && node e2e/journey.mjs && node e2e/review-focus.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/fraunces": "^6.0.2",
+    "@fontsource-variable/libre-franklin": "^6.0.1",
+    "maplibre-gl": "^6.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@maplibre/maplibre-gl-style-spec": "^27.6.0",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/geojson": "^7946.0.16",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "axe-core": "^4.14.1",
+    "jsdom": "^31.3.0",
+    "vite": "^8.4.6"
+  }
+}

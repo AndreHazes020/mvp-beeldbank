@@ -20,6 +20,7 @@ import {
   placeWith,
   runMerge,
   stages,
+  summaryLines,
 } from '../src/merge.ts';
 import { WHY, loadPlaceContext, placeRecord, type PlaceContext } from '../src/place/placement.ts';
 import type { ImageRecord, PlacedImage, Placement, Settings, SourceId } from '../src/schema.ts';
@@ -332,6 +333,30 @@ describe('join of a Commons file and its archive record (design rule 3)', () => 
     expect(outside.why).toBe(WHY.outside);
   });
 
+  it('an archive record that a hand correction keeps off the map stays off, whatever the file says (decision F1: applied last)', async () => {
+    const a = archive('010005000406', { title: 'Stadsgezicht', placeHints: [] });
+    const f = commonsFile(111, '010005000406', { placeHints: [{ type: 'text', field: 'category', text: 'Keizersgracht' }] });
+    const asked: string[] = [];
+    const place = (r: ImageRecord) => {
+      asked.push(r.id);
+      return r.source === 'saa' ? { why: WHY.handCorrection } : fakePlace(r);
+    };
+    const { images, stats } = await run({ saa: [a], 'commons-saa': [f] }, context({ place }));
+    expect(images).toHaveLength(1);
+    expect(images[0].placement).toBeUndefined();
+    expect(images[0].onMap).toBe(false);
+    expect(images[0].commonsPageId).toBe(111); // still joined: the picture is the file's
+    expect(stats.commons.placeFromCommons).toBe(0);
+    expect(stats.all.unplaced).toEqual({ [WHY.handCorrection]: 1 });
+    expect(asked).toEqual(['saa:010005000406']); // the file is not asked for a place
+
+    // the same for a record whose only place is where the object is kept (decision F2)
+    const kept = finishImage(joinCommons(a, f).record, context({ place: (r) => (r.source === 'saa' ? { why: WHY.kept } : fakePlace(r)) }), { fallback: f });
+    expect(kept.image.placement).toBeUndefined();
+    expect(kept.why).toBe(WHY.kept);
+    expect(kept.placeFromFallback).toBe(false);
+  });
+
   it('an archive record that can be placed keeps its own place', async () => {
     const f = commonsFile(111, '010005000406', { placeHints: [{ type: 'text', field: 'category', text: 'Keizersgracht' }] });
     const { images, stats } = await run({ saa: [archive('010005000406')], 'commons-saa': [f] });
@@ -466,7 +491,7 @@ describe('Rijksmuseum records that share one picture', () => {
     const first = rijks('200861284', { ...shared, title: 'Eerste blad met de Dam' });
     const { images, stats } = await run({ rijksmuseum: [later, first] });
     expect(images.map((i) => i.id)).toEqual(['rijksmuseum:200861284']);
-    expect(stats.rijksmuseum).toEqual({ read: 2, picturesShared: 1, samePictureDropped: 1, picturesRightsDiffer: 0 });
+    expect(stats.rijksmuseum).toEqual({ read: 2, picturesShared: 1, samePictureDropped: 1, picturesRightsDiffer: 0, withObjectNumber: 0 });
     expect(stats.bySource.rijksmuseum?.total).toBe(1);
   });
 
@@ -478,7 +503,7 @@ describe('Rijksmuseum records that share one picture', () => {
   it('records with their own picture are all kept, in file order', async () => {
     const { images, stats } = await run({ rijksmuseum: [rijks('3'), rijks('1'), rijks('2')] });
     expect(images.map((i) => i.sourceId)).toEqual(['3', '1', '2']);
-    expect(stats.rijksmuseum).toEqual({ read: 3, picturesShared: 0, samePictureDropped: 0, picturesRightsDiffer: 0 });
+    expect(stats.rijksmuseum).toEqual({ read: 3, picturesShared: 0, samePictureDropped: 0, picturesRightsDiffer: 0, withObjectNumber: 0 });
   });
 
   it('stops when the record file changes between its two readings', async () => {
@@ -499,7 +524,7 @@ describe('Rijksmuseum records that share one picture', () => {
       const { images, stats } = await run({ rijksmuseum: list });
       expect(images.map((i) => i.id)).toEqual(['rijksmuseum:200911957']);
       expect(images[0]).toMatchObject({ rightsOpen: false, licenseShort: 'In copyright', group: 3, forSale: false, saleBlockedBy: ['not-open'] });
-      expect(stats.rijksmuseum).toEqual({ read: 2, picturesShared: 1, samePictureDropped: 1, picturesRightsDiffer: 1 });
+      expect(stats.rijksmuseum).toEqual({ read: 2, picturesShared: 1, samePictureDropped: 1, picturesRightsDiffer: 1, withObjectNumber: 0 });
     }
   });
 
@@ -513,7 +538,7 @@ describe('Rijksmuseum records that share one picture', () => {
       const { images, stats } = await run({ rijksmuseum: list });
       expect(images.map((i) => i.sourceId)).toEqual(['7']);
       expect(images[0].group).toBe(3);
-      expect(stats.rijksmuseum).toEqual({ read: 4, picturesShared: 1, samePictureDropped: 3, picturesRightsDiffer: 1 });
+      expect(stats.rijksmuseum).toEqual({ read: 4, picturesShared: 1, samePictureDropped: 3, picturesRightsDiffer: 1, withObjectNumber: 0 });
     }
   });
 
@@ -701,7 +726,7 @@ describe('stats', () => {
     expect(all.forSaleOnMapPrecision).toEqual({ address: 1, street: 1, area: 1 });
     expect(all.sizes).toEqual({ '20x30': 6, '30x40': 6, '50x70': 5, '70x100': 0 });
     expect(all.sizesForSaleOnMap).toEqual({ '20x30': 3, '30x40': 3, '50x70': 2, '70x100': 0 });
-    expect(all.saleBlocks).toEqual({ 'not-open': 1, 'no-print-file': 1, 'not-sharp': 0, sensitive: 0, 'after-1945-unchecked': 0, 'maker-rights': 0, 'setting-off': 0 });
+    expect(all.saleBlocks).toEqual({ 'not-open': 1, 'no-print-file': 1, 'not-sharp': 0, sensitive: 0, 'after-1945-unchecked': 0, 'maker-rights': 0, 'archive-names-holder': 0, 'setting-off': 0 });
     expect(all.sensitive).toBe(1);
     expect(all.withPicture).toBe(6);
     expect(all.onMapWithPicture).toBe(3);
@@ -746,8 +771,8 @@ describe('stats', () => {
       saa: [archive('1')],
       rijksmuseum: [rijks('1', { yearFrom: 1942, yearTo: 1942, width: 100, height: 100 }), rijks('2', { rightsRaw: '', rightsOpen: false })],
     });
-    expect(stats.all.saleBlocks).toEqual({ 'not-open': 1, 'no-print-file': 1, 'not-sharp': 1, sensitive: 1, 'after-1945-unchecked': 0, 'maker-rights': 0, 'setting-off': 0 });
-    expect(stats.all.group1Blocks).toEqual({ 'not-open': 0, 'no-print-file': 0, 'not-sharp': 1, sensitive: 1, 'after-1945-unchecked': 0, 'maker-rights': 0, 'setting-off': 0 });
+    expect(stats.all.saleBlocks).toEqual({ 'not-open': 1, 'no-print-file': 1, 'not-sharp': 1, sensitive: 1, 'after-1945-unchecked': 0, 'maker-rights': 0, 'archive-names-holder': 0, 'setting-off': 0 });
+    expect(stats.all.group1Blocks).toEqual({ 'not-open': 0, 'no-print-file': 0, 'not-sharp': 1, sensitive: 1, 'after-1945-unchecked': 0, 'maker-rights': 0, 'archive-names-holder': 0, 'setting-off': 0 });
   });
 
   it('counts a small picture only when its address is https', async () => {
@@ -804,6 +829,7 @@ describe('stats', () => {
       joined: 1,
       joinedTo: { saa: 1 },
       keptArchiveRights: 1,
+      sameAsRijksmuseum: 0,
       ownImage: 3,
       ownImageNoNumber: 1,
       ownImageNoArchiveRecord: 2,
@@ -889,6 +915,21 @@ describe('the real placement step', () => {
     const asked = vi.mocked(placeRecord).mock.lastCall;
     expect(asked?.[0]).toBe(r);
     expect(asked?.[1]).toBe(lookups);
+    // The report on the hand corrections is the placement step's own, over the same lookups.
+    const withList: PlaceContext = {
+      ...smallLookups(),
+      overrides: {
+        byId: new Map([
+          ['saa:1', { id: 'saa:1', action: 'off', note: 'test' }],
+          ['saa:404', { id: 'saa:404', action: 'street', streetUri: 'https://example.org/street/none', note: 'test' }],
+        ]),
+        seen: new Set<string>(),
+      },
+    };
+    vi.mocked(loadPlaceContext).mockResolvedValueOnce(withList);
+    const corrected = await loadMergeContext();
+    expect(corrected.place(r)).toEqual({ why: WHY.handCorrection });
+    expect(corrected.corrections?.()).toEqual({ unknownIds: ['saa:404'], notCarriedOut: ['saa:404: the street https://example.org/street/none is not in the street list or has no position'] });
     // The rest of the context comes from the files of the repository.
     expect(typeof ctx.settings.archivePhotosForSale).toBe('boolean');
     expect(Array.isArray(ctx.sensitiveWords)).toBe(true);
@@ -953,6 +994,46 @@ describe('stage merge', () => {
     expect(JSON.parse(readFileSync(dirs.statsPath, 'utf8'))).toEqual(JSON.parse(JSON.stringify(stats)));
     expect(lines.join('\n')).toMatch(/4 images/);
     expect(existsSync(dirs.outPath + '.tmp')).toBe(false);
+  });
+
+  it('asks the placement step what became of the hand corrections, after every record is placed, and reports it', async () => {
+    const dirs = await folders({ 'saa.jsonl.gz': [archive('010005000406'), archive('010005000407')] });
+    let placedWhenAsked = -1;
+    let placedSoFar = 0;
+    const ctx = context({
+      place: (r) => {
+        placedSoFar++;
+        return fakePlace(r);
+      },
+      corrections: () => {
+        placedWhenAsked = placedSoFar;
+        return { unknownIds: ['saa:000000000001', 'rijksmuseum:42'], notCarriedOut: ['saa:010005000407: the street https://example.org/street/1 is not in the street list or has no position'] };
+      },
+    });
+    const lines: string[] = [];
+    const stats = await runMerge({ ...dirs, ctx, log: (line) => lines.push(line) });
+    expect(placedWhenAsked).toBe(2); // asked once every record had its place
+    expect(stats.handCorrections).toEqual({
+      unknownIds: ['saa:000000000001', 'rijksmuseum:42'],
+      notCarriedOut: ['saa:010005000407: the street https://example.org/street/1 is not in the street list or has no position'],
+    });
+    expect(JSON.parse(readFileSync(dirs.statsPath, 'utf8')).handCorrections).toEqual(stats.handCorrections);
+    const summary = summaryLines(stats).join('\n');
+    expect(summary).toMatch(/Hand corrections: 2 ids of the list found no record in this run \(saa:000000000001, rijksmuseum:42\)/);
+    expect(summary).toMatch(/1 correction could not be carried out, so that image is off the map: saa:010005000407: the street https:\/\/example\.org\/street\/1 is not in the street list or has no position/);
+    // the run log says it too, so that it is seen without reading the stats file
+    expect(lines.join('\n')).toMatch(/hand corrections: 2 ids of the list found no record in this run/);
+  });
+
+  it('says so in one line when every hand correction found its record and was carried out', async () => {
+    const dirs = await folders({ 'saa.jsonl.gz': [archive('010005000406')] });
+    const stats = await runMerge({ ...dirs, ctx: context({ corrections: () => ({ unknownIds: [], notCarriedOut: [] }) }) });
+    expect(stats.handCorrections).toEqual({ unknownIds: [], notCarriedOut: [] });
+    expect(summaryLines(stats).join('\n')).toMatch(/Hand corrections: every id of the list found its record, and every correction was carried out/);
+    // a context without the report (a test, an older caller): empty lists, and no line that claims anything
+    const without = await runMerge({ ...dirs, ctx: context() });
+    expect(without.handCorrections).toBeUndefined();
+    expect(summaryLines(without).join('\n')).not.toMatch(/Hand corrections/);
   });
 
   it('runs with no record files at all', async () => {
@@ -1031,3 +1112,160 @@ describe('the join after the audit of the real output', () => {
   });
 });
 
+
+describe('the rights text of the archive record, kept through the join', () => {
+  const holderRecord = (over: Partial<ImageRecord> = {}) =>
+    archive('010009000123', { kind: 'photo', makers: [], rightsRaw: 'A.B. Voorbeeld-Jansen', rightsOpen: false, licenseShort: undefined, yearFrom: 1925, yearTo: 1925, ...over });
+
+  it('the join hands on what the archive record said about the rights, next to the rights of the file', () => {
+    const marked = joinCommons(archive('010005000406'), commonsFile(111, '010005000406'));
+    expect(marked.archiveRights).toEqual({ text: 'Auteursrechtvrij', isMark: true });
+    expect(marked.record.rightsRaw).toBe('Public domain');
+    const named = joinCommons(holderRecord(), commonsFile(112, '010009000123'));
+    expect(named.archiveRights).toEqual({ text: 'A.B. Voorbeeld-Jansen', isMark: false });
+    const silent = joinCommons(holderRecord({ rightsRaw: '' }), commonsFile(112, '010009000123'));
+    expect(silent.archiveRights).toEqual({ text: '', isMark: false });
+  });
+
+  it('hands on nothing when the archive record kept its own rights: they are still on the record', () => {
+    const notOpen = commonsFile(111, '010005000406', { rightsRaw: 'CC BY 4.0', rightsOpen: false, licenseShort: 'CC BY 4.0' });
+    const kept = joinCommons(archive('010005000406'), notOpen);
+    expect(kept.usesFile).toBe(false);
+    expect(kept.archiveRights).toBeUndefined();
+    expect(kept.record.rightsRaw).toBe('Auteursrechtvrij');
+  });
+
+  it('writes the text on the joined image, and on no other image', async () => {
+    const { images } = await run({
+      saa: [archive('010005000406'), holderRecord(), archive('010005000999'), holderRecord({ sourceId: '010009000124', id: 'saa:010009000124', rightsRaw: '' })],
+      rijksmuseum: [rijks('1')],
+      'commons-saa': [commonsFile(111, '010005000406'), commonsFile(112, '010009000123'), commonsFile(113, undefined), commonsFile(114, '010009000124')],
+    });
+    const byId = new Map(images.map((image) => [image.id, image]));
+    expect(byId.get('saa:010005000406')).toMatchObject({ commonsPageId: 111, rightsRaw: 'Public domain', archiveRightsRaw: 'Auteursrechtvrij' });
+    expect(byId.get('saa:010009000123')).toMatchObject({ commonsPageId: 112, rightsRaw: 'Public domain', archiveRightsRaw: 'A.B. Voorbeeld-Jansen' });
+    expect(byId.get('saa:010009000124')).toMatchObject({ commonsPageId: 114, archiveRightsRaw: '' });
+    for (const id of ['saa:010005000999', 'rijksmuseum:1', 'commons-saa:113']) expect('archiveRightsRaw' in byId.get(id)!, id).toBe(false);
+  });
+
+  it('does not write it when the archive record kept its own rights', async () => {
+    const notOpen = commonsFile(111, '010005000406', { rightsRaw: 'CC BY 4.0', rightsOpen: false, licenseShort: 'CC BY 4.0' });
+    const { images } = await run({ saa: [archive('010005000406')], 'commons-saa': [notOpen] });
+    expect(images[0].rightsRaw).toBe('Auteursrechtvrij');
+    expect('archiveRightsRaw' in images[0]).toBe(false);
+  });
+
+  it('a joined image whose archive record names a holder is not for sale without a death year of the maker', async () => {
+    const { images, stats } = await run({ saa: [holderRecord()], 'commons-saa': [commonsFile(112, '010009000123')] });
+    expect(images).toHaveLength(1);
+    expect(images[0]).toMatchObject({ id: 'saa:010009000123', group: 1, forSale: false, saleBlockedBy: ['archive-names-holder'], archiveRightsRaw: 'A.B. Voorbeeld-Jansen' });
+    expect(stats.all.saleBlocks['archive-names-holder']).toBe(1);
+    expect(stats.all.group1Blocks['archive-names-holder']).toBe(1);
+  });
+
+  it('it is for sale when the archive record or the page at Commons gives a maker who died long enough ago', async () => {
+    const fromFile = await run({ saa: [holderRecord({ rightsRaw: 'Erven P. Voorbeeld' })], 'commons-saa': [commonsFile(112, '010009000123', { makerDeathYear: 1947 })] });
+    expect(fromFile.images[0]).toMatchObject({ forSale: true, saleBlockedBy: [], makerDeathYear: 1947, archiveRightsRaw: 'Erven P. Voorbeeld' });
+    const fromArchive = await run({ saa: [holderRecord({ rightsRaw: 'Stadsarchief Amsterdam', makerDeathYear: 1820 })], 'commons-saa': [commonsFile(112, '010009000123')] });
+    expect(fromArchive.images[0]).toMatchObject({ forSale: true, saleBlockedBy: [] });
+  });
+
+  it('an archive record with the mark is for sale as before', async () => {
+    const { images, stats } = await run({ saa: [archive('010005000406')], 'commons-saa': [commonsFile(111, '010005000406')] });
+    expect(images[0]).toMatchObject({ forSale: true, saleBlockedBy: [] });
+    expect(stats.all.saleBlocks['archive-names-holder']).toBe(0);
+  });
+});
+
+describe('one picture from two sources: a Commons file with the object number of a Rijksmuseum record', () => {
+  /** A Rijksmuseum record the way the source writes it since this rule: with the museum's object number. */
+  const atlasDrawing = (sourceId: string, objectNumber: string | undefined, over: Partial<ImageRecord> = {}): ImageRecord =>
+    ({ ...rijks(sourceId, { kind: 'drawing', title: 'Gezicht op het Smallepad', yearFrom: 1816, yearTo: 1816, ...over }), ...(objectNumber === undefined ? {} : { objectNumber }) }) as ImageRecord;
+  const copy = (pageId: number, number: string | undefined, over: Partial<ImageRecord> = {}): ImageRecord =>
+    commonsFile(pageId, number, { kind: 'drawing', title: `Gerrit Lamberts (1776-1850), Afb ${number}`, yearFrom: 1816, yearTo: 1816, ...over });
+
+  it('drops the Commons file and keeps the Rijksmuseum record', async () => {
+    const { images, stats } = await run({ rijksmuseum: [atlasDrawing('200100930', 'KOG-AA-2-24-424')], 'commons-saa': [copy(66770300, 'KOG-AA-2-24-424')] });
+    expect(images.map((image) => image.id)).toEqual(['rijksmuseum:200100930']);
+    expect(images[0]).toMatchObject({ title: 'Gezicht op het Smallepad', source: 'rijksmuseum', printUrl: 'https://iiif.micr.io/img200100930/full/max/0/default.jpg' });
+    expect(stats.commons).toMatchObject({ files: 1, joined: 0, ownImage: 0, sameAsRijksmuseum: 1 });
+    expect(stats.rijksmuseum.withObjectNumber).toBe(1);
+    expect(stats.bySource['commons-saa']?.total).toBe(0);
+    expect(stats.all.total).toBe(1);
+  });
+
+  it('gives the same result whatever order the sources are handed over in', async () => {
+    const { images } = await run({ 'commons-saa': [copy(66770300, 'KOG-AA-2-24-424')], rijksmuseum: [atlasDrawing('200100930', 'KOG-AA-2-24-424')] });
+    expect(images.map((image) => image.id)).toEqual(['rijksmuseum:200100930']);
+  });
+
+  it('wants exactly the same number: another number, other capitals or a part of it do not count', async () => {
+    const files = [copy(1, 'KOG-AA-2-24-425'), copy(2, 'kog-aa-2-24-424'), copy(3, 'KOG-AA-2-24-42'), copy(4, 'KOG-AA-2-24-424-1'), copy(5, 'KOG-AA-2-24-424A')];
+    const { images, stats } = await run({ rijksmuseum: [atlasDrawing('200100930', 'KOG-AA-2-24-424')], 'commons-saa': files });
+    expect(images.map((image) => image.id)).toEqual(['rijksmuseum:200100930', 'commons-saa:1', 'commons-saa:2', 'commons-saa:3', 'commons-saa:4', 'commons-saa:5']);
+    expect(stats.commons).toMatchObject({ ownImage: 5, sameAsRijksmuseum: 0 });
+  });
+
+  it('leaves files without a number and Rijksmuseum records without an object number alone', async () => {
+    const { images, stats } = await run({
+      rijksmuseum: [atlasDrawing('1', undefined), atlasDrawing('2', ''), atlasDrawing('3', '  ')],
+      'commons-saa': [copy(10, undefined), copy(11, ''), copy(12, 'KOG-AA-2-24-424')],
+    });
+    expect(images.map((image) => image.id)).toEqual(['rijksmuseum:1', 'rijksmuseum:2', 'rijksmuseum:3', 'commons-saa:10', 'commons-saa:11', 'commons-saa:12']);
+    expect(stats.commons.sameAsRijksmuseum).toBe(0);
+    expect(stats.rijksmuseum.withObjectNumber).toBe(0);
+  });
+
+  it('counts only a Rijksmuseum record that is itself kept', async () => {
+    // Two museum records share one picture: only the first by number stays. The object number of
+    // the one that goes is no reason to drop a Commons file.
+    const shared = { thumbUrl: 'https://iiif.micr.io/YxgNu/full/400,/0/default.jpg', printUrl: 'https://iiif.micr.io/YxgNu/full/max/0/default.jpg' };
+    const { images, stats } = await run({
+      rijksmuseum: [atlasDrawing('200861284', 'KOG-AA-1-01-001', shared), atlasDrawing('200861285', 'KOG-AA-1-01-002', shared)],
+      'commons-saa': [copy(1, 'KOG-AA-1-01-001'), copy(2, 'KOG-AA-1-01-002')],
+    });
+    expect(images.map((image) => image.id)).toEqual(['rijksmuseum:200861284', 'commons-saa:2']);
+    expect(stats.rijksmuseum).toMatchObject({ samePictureDropped: 1, withObjectNumber: 1 });
+    expect(stats.commons).toMatchObject({ ownImage: 1, sameAsRijksmuseum: 1 });
+  });
+
+  it('does not touch a file that was joined to an archive record', async () => {
+    const a = archive('KOG-AA-2-24-424', { kind: 'drawing', title: 'Smallepad' });
+    const { images, stats } = await run({ saa: [a], rijksmuseum: [atlasDrawing('200100930', 'KOG-AA-2-24-424')], 'commons-saa': [copy(66770300, 'KOG-AA-2-24-424')] });
+    expect(images.map((image) => [image.id, image.commonsPageId])).toEqual([
+      ['saa:KOG-AA-2-24-424', 66770300],
+      ['rijksmuseum:200100930', undefined],
+    ]);
+    expect(stats.commons).toMatchObject({ joined: 1, ownImage: 0, sameAsRijksmuseum: 0 });
+  });
+
+  it('of several files with the number none is left', async () => {
+    const { images, stats } = await run({
+      rijksmuseum: [atlasDrawing('200100930', 'KOG-AA-2-24-424')],
+      'commons-saa': [copy(1, 'KOG-AA-2-24-424', { width: 100, height: 100 }), copy(2, 'KOG-AA-2-24-424')],
+    });
+    expect(images.map((image) => image.id)).toEqual(['rijksmuseum:200100930']);
+    expect(stats.commons).toMatchObject({ files: 2, sameNumberDropped: 1, sameAsRijksmuseum: 1, ownImage: 0 });
+    const c = stats.commons;
+    expect(c.joined + c.keptArchiveRights + c.sameNumberDropped + c.sameAsRijksmuseum + c.ownImage).toBe(c.files);
+  });
+
+  it('is a rule for the files that name the archive: only those carry such a number', async () => {
+    const other = record('commons-other', '41', { title: 'Dam', archiveImageNumber: 'KOG-AA-2-24-424', yearFrom: 1890, yearTo: 1890 });
+    const { images } = await run({ rijksmuseum: [atlasDrawing('200100930', 'KOG-AA-2-24-424')], 'commons-other': [other] });
+    expect(images.map((image) => image.id)).toEqual(['rijksmuseum:200100930', 'commons-other:41']);
+  });
+
+  it('drops nothing when the Rijksmuseum records are not read in the same run', async () => {
+    const { images, stats } = await run({ 'commons-saa': [copy(66770300, 'KOG-AA-2-24-424')] });
+    expect(images.map((image) => image.id)).toEqual(['commons-saa:66770300']);
+    expect(stats.commons.sameAsRijksmuseum).toBe(0);
+  });
+
+  it('says in the summary how many files went, and how many museum records carry a number', async () => {
+    const { stats } = await run({ rijksmuseum: [atlasDrawing('200100930', 'KOG-AA-2-24-424'), atlasDrawing('5', undefined)], 'commons-saa': [copy(66770300, 'KOG-AA-2-24-424')] });
+    const text = summaryLines(stats).join('\n');
+    expect(text).toMatch(/1 left out because a Rijksmuseum record that is kept has the same object number/);
+    expect(text).toMatch(/1 of the 2 kept records carry an object number/);
+  });
+});

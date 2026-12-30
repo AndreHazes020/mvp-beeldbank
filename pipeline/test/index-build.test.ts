@@ -10,21 +10,26 @@ import {
   CELL_MIN_ZOOM,
   PAGE_SIZE,
   buildIndex,
+  loadStreetPlaces,
+  runIndex,
   stages,
   streetIdOf,
+  streetPlaceFrom,
   summaryLines,
   writeIndex,
   type IndexArea,
   type IndexCell,
   type IndexImage,
   type IndexManifest,
+  type IndexOptions,
   type IndexPoint,
   type IndexStreet,
 } from '../src/index-build.ts';
 import { openJsonlWriter } from '../src/lib/files.ts';
 import { lonLatToTile } from '../src/lib/geo.ts';
 import { seededRandom } from '../src/lib/rng.ts';
-import type { PlacedImage, Placement } from '../src/schema.ts';
+import { makeAddressBook, placeRecord, type PlaceContext } from '../src/place/placement.ts';
+import type { ImageRecord, PlacedImage, Placement } from '../src/schema.ts';
 
 // ---------------------------------------------------------------------------------------------
 // Hand-made streets and images
@@ -150,7 +155,7 @@ interface Built {
   cells: IndexCell[];
 }
 
-async function build(images: PlacedImage[], opts: { archivePictures: boolean } = { archivePictures: false }): Promise<Built> {
+async function build(images: PlacedImage[], opts: IndexOptions = { archivePictures: false }): Promise<Built> {
   const files = new Map<string, string>();
   const manifest = await buildIndex(images, streets, opts, (path, text) => {
     if (files.has(path)) throw new Error(`${path} was written twice`);
@@ -585,18 +590,49 @@ describe('streets.json', () => {
     expect(b.streets.some((s) => s.name === 'Lege Steeg')).toBe(false);
   });
 
-  it('says how many of the images are street-level: those are behind the marker of the street, the others have their own pin', async () => {
+  it('says how many street-level images are shown on the street first: those are behind the marker of the street', async () => {
     const b = await build([
       image({ placement: address(DAM, [URI.dam]) }),
       image({ placement: address(K467, [URI.dam, URI.keizersgracht]) }),
       image({ placement: onStreet(DAM, [URI.dam]) }),
+      // Shown on the Dam, and in the file of the Kalverstraat too: it counts for the Dam only.
       image({ placement: onStreet(DAM, [URI.dam, URI.kalverstraat]) }),
       image({ placement: inArea('wd:Q208387', 'Het IJ', [4.9, 52.38], [URI.dam]) }),
     ]);
     expect(b.streets.map((s) => [s.name, s.n, s.streetLevel])).toEqual([
       ['Dam', 5, 2],
-      ['Kalverstraat', 1, 1],
+      ['Kalverstraat', 1, 0],
       ['Keizersgracht', 1, 0],
+    ]);
+  });
+
+  it('counts every street-level image for exactly one street, so the numbers add up to the street-level images', async () => {
+    const b = await build([
+      image({ placement: onStreet(DAM, [URI.dam, URI.kalverstraat, URI.keizersgracht]) }),
+      image({ placement: onStreet(DAM, [URI.kalverstraat, URI.dam]) }),
+      image({ placement: onStreet(K467, [URI.keizersgracht]) }),
+      image({ placement: onStreet(K467, [URI.keizersgracht, URI.keizersgracht, URI.dam]) }),
+      image({ placement: address(DAM, [URI.dam, URI.kalverstraat]) }),
+    ]);
+    expect(b.streets.map((s) => [s.name, s.n, s.streetLevel])).toEqual([
+      ['Dam', 4, 1],
+      ['Kalverstraat', 3, 1],
+      ['Keizersgracht', 3, 2],
+    ]);
+    expect(b.streets.reduce((sum, s) => sum + s.streetLevel, 0)).toBe(b.manifest.counts.street);
+    // What the app sees agrees: an image counts for the street that comes first in its `st`.
+    for (const s of b.streets) {
+      expect(b.pages(`street/${s.id}`).flat().filter((i) => i.pr === 's' && i.st![0] === s.id), s.name).toHaveLength(s.streetLevel);
+    }
+  });
+
+  it('counts a street-level image for the first street that is in the street list', async () => {
+    const unknown = 'https://adamlink.nl/geo/street/weg/9999';
+    const b = await build([image({ placement: onStreet(DAM, [unknown, URI.dam, URI.kalverstraat]) })]);
+    expect(b.pages(streetFile(URI.dam))[0]).toMatchObject([{ pr: 's', st: [902, 2158] }]);
+    expect(b.streets.map((s) => [s.name, s.streetLevel])).toEqual([
+      ['Dam', 1],
+      ['Kalverstraat', 0],
     ]);
   });
 
@@ -641,40 +677,75 @@ describe('streets.geojson', () => {
     expect(features(b)).toEqual([{ type: 'Feature', id: 416, properties: { id: 416 }, geometry: { type: 'Point', coordinates: [4.896123, 52.374123] } }]);
   });
 
-  it('draws a street without any shape at the place where most of its own street-level images were put', async () => {
-    const b = await build([
-      image({ placement: onStreet([4.9001, 52.3701], [URI.achterom]) }),
-      image({ placement: onStreet([4.9001, 52.3701], [URI.achterom]) }),
-      image({ placement: onStreet([4.9555, 52.3555], [URI.achterom]) }),
-      // Shown on the Dam, and only linked to this street: its position says nothing about the street.
-      image({ placement: onStreet(DAM, [URI.dam, URI.achterom]) }),
-      image({ placement: onStreet(DAM, [URI.dam, URI.achterom]) }),
-      image({ placement: onStreet(DAM, [URI.dam, URI.achterom]) }),
-    ]);
-    expect(features(b).find((f) => f.id === 7)).toEqual({ type: 'Feature', id: 7, properties: { id: 7 }, geometry: { type: 'Point', coordinates: [4.9001, 52.3701] } });
+  // Decision D9 knows two positions for a street without a line: the middle of its known addresses,
+  // else where Wikidata puts it. The builder is handed them as `streetPlace` and draws nothing else.
+  const achteromAt = (place: [number, number]): IndexOptions => ({ archivePictures: false, streetPlace: (street) => (street.uri === URI.achterom ? place : undefined) });
+
+  it('draws a street without a line as a point at the place it is given, rounded to 6 decimals', async () => {
+    const b = await build(
+      [image({ placement: onStreet([4.9001, 52.3701], [URI.achterom]) }), image({ placement: onStreet(DAM, [URI.dam]) })],
+      achteromAt([4.90011234567, 52.37011234567]),
+    );
+    expect(features(b).find((f) => f.id === 7)).toEqual({ type: 'Feature', id: 7, properties: { id: 7 }, geometry: { type: 'Point', coordinates: [4.900112, 52.370112] } });
     expect(b.manifest.counts).toMatchObject({ streets: 2, streetsWithLine: 1, streetsAsPoint: 1, streetsWithoutShape: 0 });
   });
 
-  it('falls back on the address pins of a street without shape and without street-level images of its own', async () => {
-    const b = await build([
-      image({ placement: address([4.9002, 52.3702], [URI.achterom]) }),
-      image({ placement: address([4.9002, 52.3702], [URI.achterom]) }),
-      image({ placement: address([4.9004, 52.3704], [URI.achterom]) }),
-      // Street-level images shown on another street say less about where this street is than its own pins.
-      image({ placement: onStreet(DAM, [URI.dam, URI.achterom]) }),
-      image({ placement: onStreet(DAM, [URI.dam, URI.achterom]) }),
-      image({ placement: onStreet(DAM, [URI.dam, URI.achterom]) }),
-    ]);
-    expect(features(b).find((f) => f.id === 7)).toEqual({ type: 'Feature', id: 7, properties: { id: 7 }, geometry: { type: 'Point', coordinates: [4.9002, 52.3702] } });
+  it('draws such a street at the place it is given, wherever its images were put', async () => {
+    // The place of a street is a fact about the street. The images in its file do not move it:
+    // not its own street-level images, not its address pins, not images shown on another street.
+    const b = await build(
+      [
+        image({ placement: onStreet([4.9555, 52.3555], [URI.achterom]) }),
+        image({ placement: address([4.9002, 52.3702], [URI.achterom]) }),
+        image({ placement: address([4.9002, 52.3702], [URI.achterom]) }),
+        image({ placement: onStreet(DAM, [URI.dam, URI.achterom]) }),
+      ],
+      achteromAt([4.9001, 52.3701]),
+    );
+    expect(features(b).find((f) => f.id === 7)!.geometry).toEqual({ type: 'Point', coordinates: [4.9001, 52.3701] });
   });
 
-  it('gives no shape to a street without a line, a point, a street-level image of its own or an address pin', async () => {
+  it('does not draw a street without a line at an address pin, also not the pin of an image that names the street first', async () => {
+    // Before, the busiest address pin in the file of the street stood in for the street. On the
+    // real data that pin was often the pin of another street, kilometres away.
+    const images = [
+      image({ placement: address([4.9002, 52.3702], [URI.achterom]) }),
+      image({ placement: address([4.9002, 52.3702], [URI.achterom]) }),
+      image({ placement: address([4.9004, 52.3704], [URI.achterom, URI.dam]) }),
+      image({ placement: address(DAM, [URI.dam, URI.achterom]) }),
+    ];
+    for (const opts of [{ archivePictures: false }, { archivePictures: false, streetPlace: () => undefined }] satisfies IndexOptions[]) {
+      const b = await build(images, opts);
+      expect(features(b).map((f) => f.id)).toEqual([902]);
+      expect(b.manifest.counts).toMatchObject({ streets: 2, streetsWithLine: 1, streetsAsPoint: 0, streetsWithoutShape: 1 });
+      // The street is still listed and has its file, and its images keep their own pins.
+      expect(b.streets.find((s) => s.id === 7)).toMatchObject({ name: 'Achterom', n: 4, streetLevel: 0 });
+      expect(b.ids('street/7')).toHaveLength(4);
+      expect(b.points.map((p) => [p[0], p[1], p[2]])).toEqual([
+        [4.8932, 52.3731, 1],
+        [4.9002, 52.3702, 2],
+        [4.9004, 52.3704, 1],
+      ]);
+    }
+  });
+
+  it('does not draw a street without a line at the place of its own street-level images when no place is given', async () => {
+    // Without the lookups of decision D9 the builder knows no place for the street. It does not
+    // work one out from the images: that would be a guess.
+    const b = await build([image({ placement: onStreet([4.9001, 52.3701], [URI.achterom]) }), image({ placement: onStreet([4.9001, 52.3701], [URI.achterom]) })]);
+    expect(features(b)).toEqual([]);
+    expect(b.streets).toMatchObject([{ id: 7, n: 2, streetLevel: 2 }]);
+    expect(b.manifest.counts).toMatchObject({ streets: 1, streetsWithLine: 0, streetsAsPoint: 0, streetsWithoutShape: 1 });
+  });
+
+  it('gives no shape to a street without a line or a point that no place is known for', async () => {
     // These images are shown on the Dam and the Keizersgracht. Their positions are places on those
     // streets: they do not say where the Achterom is, so the Achterom is not drawn anywhere.
     const b = await build([image({ placement: onStreet(DAM, [URI.dam, URI.achterom]) }), image({ placement: onStreet(K467, [URI.keizersgracht, URI.achterom]) }), image({ placement: onStreet(DAM, [URI.dam, URI.achterom]) })]);
     expect(features(b).map((f) => f.id)).toEqual([902, 2190]);
     // The street is still listed and still has its file: its images can be found by its name.
-    expect(b.streets.find((s) => s.id === 7)).toMatchObject({ name: 'Achterom', n: 3, streetLevel: 3 });
+    // None of them is shown on it first, so none is behind a marker of this street.
+    expect(b.streets.find((s) => s.id === 7)).toMatchObject({ name: 'Achterom', n: 3, streetLevel: 0 });
     expect(b.ids('street/7')).toHaveLength(3);
     expect(b.manifest.counts).toMatchObject({ streets: 3, streetsWithLine: 2, streetsAsPoint: 0, streetsWithoutShape: 1 });
   });
@@ -683,6 +754,230 @@ describe('streets.geojson', () => {
     const b = await build([image({ placement: inArea('wd:Q208387', 'Het IJ', [4.9, 52.38], [URI.achterom]) })]);
     expect(features(b)).toEqual([]);
     expect(b.manifest.counts).toMatchObject({ streets: 1, streetsWithLine: 0, streetsAsPoint: 0, streetsWithoutShape: 1 });
+  });
+
+  it('asks for a place only when the street list has no line and no point', async () => {
+    const asked: string[] = [];
+    const b = await build(
+      [image({ placement: onStreet(DAM, [URI.dam]) }), image({ placement: onStreet([4.8961235, 52.3741235], [URI.beursplein]) }), image({ placement: onStreet([4.9001, 52.3701], [URI.achterom]) })],
+      {
+        archivePictures: false,
+        streetPlace: (street) => {
+          asked.push(street.name);
+          return [4.95, 52.35];
+        },
+      },
+    );
+    expect(asked).toEqual(['Achterom']);
+    expect(features(b).map((f) => [f.id, f.geometry.type])).toEqual([
+      [7, 'Point'],
+      [416, 'Point'],
+      [902, 'MultiLineString'],
+    ]);
+    // The point of the street list stays what it is.
+    expect(features(b).find((f) => f.id === 416)!.geometry.coordinates).toEqual([4.896123, 52.374123]);
+  });
+
+  it('does not draw a street at a place that is not a position', async () => {
+    const views = [image({ placement: onStreet([4.9001, 52.3701], [URI.achterom]) })];
+    for (const place of [[Number.NaN, 52.37], [4.9], [4.9, Number.POSITIVE_INFINITY], 'here', null]) {
+      const b = await build(views, { archivePictures: false, streetPlace: () => place as unknown as [number, number] });
+      expect(features(b), JSON.stringify(place)).toEqual([]);
+      expect(b.manifest.counts.streetsWithoutShape).toBe(1);
+    }
+  });
+});
+
+describe('the place of a street without a line (decision D9)', () => {
+  const achterom = STREETS.find((s) => s.uri === URI.achterom)!;
+  const withItem = (wikidata: string | undefined): Street => ({ ...achterom, wikidata });
+  const noAddresses = { centre: () => undefined };
+  const items = new Map<string, [number, number]>([
+    ['Q111', [4.9011, 52.3711]],
+    ['Q222', [5.3, 52.1]], // outside Amsterdam
+  ]);
+
+  it('is the middle of the known addresses of the street', () => {
+    const asked: string[] = [];
+    const place = streetPlaceFrom(
+      {
+        centre: (uri) => {
+          asked.push(uri);
+          return [4.9002, 52.3702];
+        },
+      },
+      items,
+    );
+    expect(place(withItem('Q111'))).toEqual([4.9002, 52.3702]);
+    expect(asked).toEqual([URI.achterom]);
+  });
+
+  it('is the position Wikidata gives the street when no address of it is known', () => {
+    const place = streetPlaceFrom(noAddresses, items);
+    expect(place(withItem('Q111'))).toEqual([4.9011, 52.3711]);
+    // The street list writes the item as `Q…`; a whole address or small letters mean the same item.
+    expect(place(withItem('http://www.wikidata.org/entity/Q111'))).toEqual([4.9011, 52.3711]);
+    expect(place(withItem('q111'))).toEqual([4.9011, 52.3711]);
+  });
+
+  it('is nothing when neither is known', () => {
+    const place = streetPlaceFrom(noAddresses, items);
+    expect(place(withItem(undefined))).toBeUndefined();
+    expect(place(withItem('Q999'))).toBeUndefined();
+    expect(place(withItem('no item'))).toBeUndefined();
+  });
+
+  it('never lies outside Amsterdam: such a middle gives way to Wikidata, such an item to nothing', () => {
+    const farAddresses = { centre: (): [number, number] => [5.3, 52.1] };
+    expect(streetPlaceFrom(farAddresses, items)(withItem('Q111'))).toEqual([4.9011, 52.3711]);
+    expect(streetPlaceFrom(farAddresses, items)(withItem('Q222'))).toBeUndefined();
+    expect(streetPlaceFrom(noAddresses, items)(withItem('Q222'))).toBeUndefined();
+    // the edges of the box are inside
+    expect(streetPlaceFrom({ centre: (): [number, number] => [4.72, 52.27] }, items)(withItem(undefined))).toEqual([4.72, 52.27]);
+    expect(streetPlaceFrom({ centre: (): [number, number] => [5.11, 52.44] }, items)(withItem(undefined))).toEqual([5.11, 52.44]);
+    expect(streetPlaceFrom({ centre: (): [number, number] => [5.1101, 52.44] }, items)(withItem(undefined))).toBeUndefined();
+    expect(streetPlaceFrom({ centre: (): [number, number] => [4.9, 52.2699] }, items)(withItem(undefined))).toBeUndefined();
+  });
+
+  it('skips a middle or an item that is not a position', () => {
+    const broken = { centre: () => [Number.NaN, 52.37] as [number, number] };
+    expect(streetPlaceFrom(broken, items)(withItem('Q111'))).toEqual([4.9011, 52.3711]);
+    expect(streetPlaceFrom(noAddresses, new Map([['Q111', [4.9] as unknown as [number, number]]]))(withItem('Q111'))).toBeUndefined();
+  });
+});
+
+describe('the place of a street without a line and the placement step', () => {
+  // The builder repeats the two lookups of decision D9 that the placement step keeps to itself
+  // (`streetPosition` in place/placement.ts). This test holds the two together: an image that is
+  // linked to such a street and to nothing else is put where the street is drawn. When the
+  // placement step changes where it puts such an image, this fails and `streetPlaceFrom` must follow.
+  const ST = 'https://adamlink.nl/geo/street/';
+  const list: Street[] = [
+    { uri: `${ST}kromme-gang/8`, name: 'Kromme Gang', altNames: [], lines: [] }, // addresses in a historical table
+    { uri: `${ST}weg-pad/9`, name: 'Weg Pad', altNames: [], lines: [], wikidata: 'Q111' }, // no address: Wikidata
+    { uri: `${ST}nieuw-hof/10`, name: 'Nieuw Hof', altNames: [], lines: [], bagId: '0363300000000010', wikidata: 'Q111' }, // addresses in today's register go before Wikidata
+    { uri: `${ST}verre-laan/11`, name: 'Verre Laan', altNames: [], lines: [], wikidata: 'Q111' }, // addresses outside Amsterdam: Wikidata
+    { uri: `${ST}buiten-pad/12`, name: 'Buiten Pad', altNames: [], lines: [], wikidata: 'Q222' }, // Wikidata outside Amsterdam: nothing
+    { uri: `${ST}nergens-steeg/13`, name: 'Nergens Steeg', altNames: [], lines: [] }, // neither
+  ];
+  const index = makeStreetIndex(list);
+  const book = makeAddressBook(
+    {
+      hist: {
+        [list[0].uri]: { '1': [[1876, 4.9, 52.37]], '3': [[1876, 4.9002, 52.3702]], '5': [[1909, 4.9004, 52.3704]], '7': [[1909, 4.9009, 52.3708]] },
+        [list[3].uri]: { '1': [[1909, 5.3, 52.1]] },
+      },
+      register: { '0363300000000010': { '2': [4.91, 52.36], '4': [4.9102, 52.3602], '6': [4.9106, 52.3603] } },
+    },
+    index,
+  );
+  const wikidataCoords = new Map<string, [number, number]>([
+    ['Q111', [4.9011, 52.3711]],
+    ['Q222', [5.3, 52.1]],
+  ]);
+  const ctx: PlaceContext = {
+    streets: index,
+    geocoder: { hisgisPoint: () => undefined, byStreetNumber: () => undefined },
+    buildings: { yearAt: () => undefined, adamlinkBuilding: () => undefined, byName: () => [] },
+    wikidataCoords,
+    addresses: book,
+  };
+  const linkedTo = (street: Street, n: number): ImageRecord => ({
+    id: `saa:D9-${n}`,
+    source: 'saa',
+    sourceId: `D9-${n}`,
+    kind: 'photo',
+    title: 'Gezicht',
+    makers: [],
+    rightsRaw: '',
+    rightsOpen: false,
+    credit: 'Test',
+    yearFrom: 1900,
+    yearTo: 1900,
+    placeHints: [{ type: 'adamlink-street', uri: street.uri }],
+  });
+
+  it('draws the street where the placement step puts an image that is linked to it', async () => {
+    const place = streetPlaceFrom(book, wikidataCoords);
+    const drawn: string[] = [];
+    const placed: PlacedImage[] = [];
+    list.forEach((street, n) => {
+      const at = place(street);
+      const { placement } = placeRecord(linkedTo(street, n), ctx);
+      if (at === undefined) {
+        // No place for the street: the image is off the map, so no marker is missed.
+        expect(placement, street.name).toBeUndefined();
+        return;
+      }
+      expect(placement, street.name).toMatchObject({ precision: 'street', streetUris: [street.uri] });
+      expect([placement!.lon, placement!.lat].map((v) => Number(v.toFixed(6))), street.name).toEqual(at.map((v) => Number(v.toFixed(6))));
+      drawn.push(street.name);
+      placed.push(image({ placement: placement! }));
+    });
+    // every kind of place was met: two from addresses, two from Wikidata, two without a place
+    expect(drawn).toEqual(['Kromme Gang', 'Weg Pad', 'Nieuw Hof', 'Verre Laan']);
+    expect(place(list[0])).toEqual([4.9003, 52.3703]);
+    expect(place(list[2])).toEqual([4.9102, 52.3602]);
+    expect(place(list[3])).toEqual([4.9011, 52.3711]);
+
+    // and in the files: the image of each street lies at the point of that street
+    const files = new Map<string, string>();
+    await buildIndex(placed, index, { archivePictures: false, streetPlace: place }, (path, text) => {
+      files.set(path, text);
+    });
+    const points = (JSON.parse(files.get('streets.geojson')!) as { features: { id: number; geometry: { type: string; coordinates: [number, number] } }[] }).features;
+    expect(points.map((f) => [f.id, f.geometry.type])).toEqual([
+      [8, 'Point'],
+      [9, 'Point'],
+      [10, 'Point'],
+      [11, 'Point'],
+    ]);
+    for (const f of points) {
+      const [shown] = JSON.parse(files.get(`street/${f.id}.json`)!) as IndexImage[];
+      expect(shown.p, `street ${f.id}`).toEqual(f.geometry.coordinates.map((v) => Number(v.toFixed(5))));
+    }
+  });
+});
+
+describe('loadStreetPlaces', () => {
+  const made: string[] = [];
+  afterAll(async () => {
+    for (const dir of made) await fsp.rm(dir, { recursive: true, force: true });
+  });
+
+  /** A folder with the three lookup files of `build:geo` that the places are read from. */
+  async function geoDirs(files: { hist?: unknown; register?: unknown; wikidata?: unknown }): Promise<{ raw: string; scout: string; work: string }> {
+    const work = await fsp.mkdtemp(join(os.tmpdir(), 'index-places-'));
+    made.push(work);
+    if (files.hist !== undefined) await fsp.writeFile(join(work, 'hist-addresses.json'), JSON.stringify(files.hist));
+    if (files.register !== undefined) await fsp.writeFile(join(work, 'bag-numbers.json'), JSON.stringify(files.register));
+    if (files.wikidata !== undefined) await fsp.writeFile(join(work, 'wikidata-coords.json'), JSON.stringify(files.wikidata));
+    return { raw: join(work, 'no-raw'), scout: join(work, 'no-scout'), work };
+  }
+
+  const noLine: Street[] = [
+    { uri: URI.achterom, name: 'Achterom', altNames: [], lines: [] },
+    { uri: 'https://adamlink.nl/geo/street/kromme-gang/8', name: 'Kromme Gang', altNames: [], lines: [], wikidata: 'Q111' },
+    { uri: 'https://adamlink.nl/geo/street/weg-pad/9', name: 'Weg Pad', altNames: [], lines: [] },
+  ];
+
+  it('reads the address tables and the Wikidata positions of build:geo', async () => {
+    const list = makeStreetIndex(noLine);
+    const dirs = await geoDirs({
+      // street -> house number -> rows of [year of the table, lon, lat]
+      hist: { [URI.achterom]: { '1': [[1876, 4.9, 52.37]], '3': [[1876, 4.9002, 52.3702]], '5': [[1909, 4.9004, 52.3704]] } },
+      register: {},
+      wikidata: { Q111: [4.9011, 52.3711] },
+    });
+    const place = await loadStreetPlaces(list, dirs);
+    expect(place(noLine[0])).toEqual([4.9002, 52.3702]); // the middle of its three addresses
+    expect(place(noLine[1])).toEqual([4.9011, 52.3711]); // no address: Wikidata
+    expect(place(noLine[2])).toBeUndefined(); // neither
+  });
+
+  it('says which stage to run when the address tables are missing', async () => {
+    const dirs = await geoDirs({});
+    await expect(loadStreetPlaces(makeStreetIndex(noLine), dirs)).rejects.toThrow(/hist-addresses\.json is missing.*build:geo/);
   });
 });
 
@@ -1135,6 +1430,21 @@ describe('writeIndex', () => {
     expect(await listFiles(outDir)).not.toContain('street/77777.json');
   });
 
+  it('hands the place of a street without a line on to the builder', async () => {
+    const dir = await workDir();
+    const placedPath = join(dir, 'placed.jsonl.gz');
+    await writePlaced(placedPath, [image({ placement: onStreet([4.9001, 52.3701], [URI.achterom]) })]);
+    const shapes = async (outDir: string): Promise<unknown[]> => (JSON.parse(await fsp.readFile(join(outDir, 'streets.geojson'), 'utf8')) as { features: { geometry: unknown }[] }).features.map((f) => f.geometry);
+
+    const without = await writeIndex({ placedPath, outDir: join(dir, 'a'), streets, archivePictures: false });
+    expect(without.counts).toMatchObject({ streetsAsPoint: 0, streetsWithoutShape: 1 });
+    expect(await shapes(join(dir, 'a'))).toEqual([]);
+
+    const withPlace = await writeIndex({ placedPath, outDir: join(dir, 'b'), streets, archivePictures: false, streetPlace: () => [4.9001, 52.3701] });
+    expect(withPlace.counts).toMatchObject({ streetsAsPoint: 1, streetsWithoutShape: 0 });
+    expect(await shapes(join(dir, 'b'))).toEqual([{ type: 'Point', coordinates: [4.9001, 52.3701] }]);
+  });
+
   it('says which stage to run when the placed images are missing, and leaves an earlier index in place', async () => {
     const dir = await workDir();
     const placedPath = join(dir, 'placed.jsonl.gz');
@@ -1163,5 +1473,53 @@ describe('writeIndex', () => {
     expect(await listFiles(outDir)).toEqual(before);
     expect((await fsp.readFile(join(outDir, 'manifest.json'))).equals(manifestBefore)).toBe(true);
     expect((await fsp.readdir(dir)).sort()).toEqual(['cut.jsonl.gz', 'index', 'placed.jsonl.gz']);
+  });
+});
+
+describe('runIndex, the work of the stage', () => {
+  const made: string[] = [];
+  afterAll(async () => {
+    for (const dir of made) await fsp.rm(dir, { recursive: true, force: true });
+  });
+
+  it('reads the street list and the places of streets without a line from the files of build:geo', async () => {
+    const dir = await fsp.mkdtemp(join(os.tmpdir(), 'index-stage-'));
+    made.push(dir);
+    const kromme = 'https://adamlink.nl/geo/street/kromme-gang/8';
+    const weg = 'https://adamlink.nl/geo/street/weg-pad/9';
+    const list: Street[] = [
+      ...STREETS,
+      { uri: kromme, name: 'Kromme Gang', altNames: [], lines: [], wikidata: 'Q111' },
+      { uri: weg, name: 'Weg Pad', altNames: [], lines: [] },
+    ];
+    const geo = join(dir, 'geo');
+    await fsp.mkdir(geo);
+    await fsp.writeFile(join(geo, 'streets.json'), JSON.stringify(list));
+    await fsp.writeFile(join(geo, 'hist-addresses.json'), JSON.stringify({ [URI.achterom]: { '1': [[1876, 4.9, 52.37]], '3': [[1876, 4.9002, 52.3702]], '5': [[1909, 4.9004, 52.3704]] } }));
+    await fsp.writeFile(join(geo, 'bag-numbers.json'), '{}');
+    await fsp.writeFile(join(geo, 'wikidata-coords.json'), JSON.stringify({ Q111: [4.9011, 52.3711] }));
+    const placedPath = join(dir, 'placed.jsonl.gz');
+    const writer = openJsonlWriter(placedPath);
+    for (const r of [
+      image({ placement: onStreet([4.9002, 52.3702], [URI.achterom]) }),
+      image({ placement: onStreet([4.9011, 52.3711], [kromme]) }),
+      image({ placement: address([4.95, 52.35], [weg]) }),
+      image({ placement: onStreet(DAM, [URI.dam]) }),
+    ]) {
+      await writer.write(r);
+    }
+    await writer.close();
+
+    const outDir = join(dir, 'index');
+    const manifest = await runIndex({ placedPath, outDir, archivePictures: false, dirs: { raw: join(dir, 'no-raw'), scout: join(dir, 'no-scout'), work: geo } });
+    expect(manifest.counts).toMatchObject({ images: 4, streets: 4, streetsWithLine: 1, streetsAsPoint: 2, streetsWithoutShape: 1 });
+    const features = (JSON.parse(await fsp.readFile(join(outDir, 'streets.geojson'), 'utf8')) as { features: { id: number; geometry: { type: string; coordinates: unknown } }[] }).features;
+    expect(features.map((f) => [f.id, f.geometry.type, f.geometry.type === 'Point' ? f.geometry.coordinates : null])).toEqual([
+      [7, 'Point', [4.9002, 52.3702]], // the middle of its three addresses
+      [8, 'Point', [4.9011, 52.3711]], // no address: where Wikidata puts it
+      [902, 'MultiLineString', null],
+      // Weg Pad (9) has neither: no feature, although an address pin names it
+    ]);
+    expect(JSON.parse(await fsp.readFile(join(outDir, 'manifest.json'), 'utf8'))).toEqual(manifest);
   });
 });

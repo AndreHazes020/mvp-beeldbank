@@ -13,6 +13,11 @@
  * Amsterdam set, or the word Amsterdam in title or description. A record that has only the word
  * is dropped again when it names depicted places and the museum's place list puts every one of
  * them somewhere else. Records in copyright are kept too (they are marked not open).
+ *
+ * A kept record also carries the museum's object number ("KOG-AA-2-24-417"), see
+ * `RijksmuseumRecord`. A sheet that has a text type next to a picture type and whose title says
+ * it is a text ("Tekstblad ...", "Artikel over ...") is kept with kind `other`: the merge step
+ * keeps it off the map as "not a picture".
  */
 import { createReadStream, existsSync, readFileSync, readdirSync } from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -826,8 +831,16 @@ export interface NormalizeContext {
  */
 export type DropReason = 'deleted' | 'no-image' | 'not-a-picture' | 'no-amsterdam-evidence' | 'places-elsewhere';
 
+/**
+ * A record of this source as it is written to the record file: the fields every source has, plus
+ * the museum's object number, written as the museum writes it. The merge step compares it with the
+ * object number a Commons file states, to keep one picture from showing twice. Absent when the
+ * museum's record has no number.
+ */
+export type RijksmuseumRecord = ImageRecord & { objectNumber?: string };
+
 export interface NormalizeResult {
-  record?: ImageRecord;
+  record?: RijksmuseumRecord;
   dropped?: DropReason;
   /** Which signs of Amsterdam the record carries (all false for a deleted record). */
   evidence: { place: boolean; set: boolean; word: boolean };
@@ -956,7 +969,8 @@ export function normalizeRecord(r: EdmRecord, ctx: NormalizeContext): NormalizeR
   };
   const imageId = imageIdOf(r.imageUrl);
   if (imageId === undefined) return { dropped: 'no-image', evidence };
-  const kind = kindFromRijksTypes(r.typeLabels);
+  // With the title: a text sheet that also carries a picture type becomes `other` (see rules/kind.ts).
+  const kind = kindFromRijksTypes(r.typeLabels, r.title);
   if (kind === null) return { dropped: 'not-a-picture', evidence };
   if (!evidence.place && !evidence.set && !evidence.word) return { dropped: 'no-amsterdam-evidence', evidence };
   // Only the word Amsterdam speaks for this record. When it says what it shows, and all of that
@@ -967,6 +981,7 @@ export function normalizeRecord(r: EdmRecord, ctx: NormalizeContext): NormalizeR
   }
 
   const sourceId = numberOf(r.id).split('/').pop() ?? '';
+  const objectNumber = typeof r.objectNumber === 'string' ? oneLine(r.objectNumber) : '';
   const title = oneLine(r.title) || r.objectNumber;
   const description = r.description === undefined ? '' : oneLine(r.description);
   const makers = r.makers.filter((m) => !PLACEHOLDER_MAKERS.has(m.label.trim().toLowerCase()));
@@ -977,10 +992,11 @@ export function normalizeRecord(r: EdmRecord, ctx: NormalizeContext): NormalizeR
   const size = ctx.sizes?.(imageId);
   const print = size ? printSize(size.width, size.height) : undefined;
 
-  const record: ImageRecord = {
+  const record: RijksmuseumRecord = {
     id: `rijksmuseum:${sourceId}`,
     source: 'rijksmuseum',
     sourceId,
+    ...(objectNumber !== '' ? { objectNumber } : {}),
     kind,
     title,
     ...(description !== '' ? { description } : {}),

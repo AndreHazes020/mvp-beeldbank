@@ -1,0 +1,102 @@
+# Areas that the place labels of the records name: neighbourhoods, former villages, polders, parks,
+# waters and harbours of Amsterdam (decision F3). A record whose place label is one of these names,
+# and that names no street or building that can be shown, is placed in the area (precision "area").
+#
+# Columns, separated by tabs:
+#   1. area key: "wd:Q..." (Wikidata item), an Adamlink district URI, or "name:<name>" when neither is known
+#   2. name to show
+#   3. other spellings of the label, separated by " | " (may be empty)
+#   4. lon   5. lat (WGS84)
+#   6. where the position comes from
+#
+# A label counts when the whole label is the name or one of the other spellings; capitals,
+# accents and punctuation do not matter. Lines that start with # and empty lines are skipped.
+wd:Q2234321	Nieuwendam		4.9341	52.3915	Wikidata positions on disk (Q2234321)
+wd:Q3018576	Sloterdijk		4.8463889	52.3872222	Wikidata positions on disk (Q3018576)
+wd:Q2039670	Schinkel		4.849722	52.345278	Wikidata positions on disk (Q2039670)
+wd:Q1003585	Osdorp		4.799223	52.357136	Wikidata positions on disk (Q1003585)
+wd:Q2558755	Slotervaart		4.834328	52.358035	Wikidata positions on disk (Q2558755)
+wd:Q2143154	Zunderdorp		4.9661111	52.4072222	Wikidata positions on disk (Q2143154)
+wd:Q1003133	Buitenveldert		4.8752778	52.3286111	Wikidata positions on disk (Q1003133)
+wd:Q184374	Zeeburg		4.95647	52.36614	by hand: the east end of the Zeeburgerdijk (street index), where the fort and hamlet Zeeburg lay that the images with this label show; the Wikidata position (Q184374) is the middle of the later city district, 1.3 km to the north-west
+wd:Q2042402	Vogelbuurt		4.9157	52.3863	Wikidata positions on disk (Q2042402)
+wd:Q3149634	Wertheimpark		4.909167	52.368056	Wikidata positions on disk (Q3149634)
+wd:Q2986465	Postjeswetering		4.8495556	52.3633611	Wikidata positions on disk (Q2986465)
+wd:Q1936132	Watergraafsmeer		4.938	52.349	Wikidata positions on disk (Q1936132)
+wd:Q2172747	Nelson Mandelapark	Bijlmerpark	4.9625	52.3125	Wikidata positions on disk (Q2172747)
+wd:Q163319	De Pijp		4.8961	52.3531	Wikidata positions on disk (Q163319)
+wd:Q119314	Noordzeekanaal		4.85932	52.41467	by hand, at the Amsterdam end of the canal: in the water half way between the Petroleumhavenweg (south bank) and the Noordelijke Kanaaldijk (north bank) of the street index, where they come nearest
+wd:Q2083061	Kostverlorenvaart		4.86066	52.36535	by hand, on the canal: half way between the middle of the Tweede Kostverlorenkade (east bank) and the Baarsjesweg (west bank) of the street index
+https://adamlink.nl/geo/district/amsterdamse-bos/764	Amsterdamse Bos	Bosbaan (Amstelveen)	4.83770	52.33058	district list on disk: centre of the outline of "Amsterdamse Bos"
+https://adamlink.nl/geo/district/tuindorp-oostzaan/585	Tuindorp Oostzaan		4.89325	52.41070	district list on disk: centre of the outline of "Tuindorp Oostzaan"
+https://adamlink.nl/geo/district/zuidas/643	Zuidas		4.87388	52.33819	district list on disk: centre of the outline of "Zuidas"
+https://adamlink.nl/geo/district/jordaan/626	Jordaan		4.88078	52.37481	district list on disk: centre of the outline of "Jordaan"
+https://adamlink.nl/geo/district/buikslotermeer/589	Buikslotermeer		4.93837	52.39977	district list on disk: centre of the outline of "Buikslotermeer"
+https://adamlink.nl/geo/district/ndsm-terrein/677	NDSM-terrein		4.89121	52.40115	district list on disk: centre of the outline of "NDSM terrein"
+https://adamlink.nl/geo/district/petroleumhaven/892	Petroleumhaven		4.84360	52.41207	district list on disk: centre of the outline of "Petroleumhaven"
+https://adamlink.nl/geo/district/gaasperpark/804	Gaasperpark		4.99279	52.31110	district list on disk: centre of the outline of "Gaasperpark"
+https://adamlink.nl/geo/district/oostzanerwerf/586	Oostzanerwerf		4.87688	52.42173	district list on disk: centre of the outline of "Oostzanerwerf"
+https://adamlink.nl/geo/district/oostelijk-havengebied/553	Oostelijk Havengebied		4.93937	52.37559	district list on disk: centre of the outline of "Oostelijk Havengebied"
+https://adamlink.nl/geo/district/gaasperplas/805	Gaasperplas		4.99930	52.30511	district list on disk: centre of the outline of "Gaasperplas"
+https://adamlink.nl/geo/district/westelijk-havengebied/630	Westelijk Havengebied	Havengebied, Westelijk	4.80036	52.40976	district list on disk: centre of the outline of "Westelijk Havengebied"
+https://adamlink.nl/geo/district/riekerpolder/747	Riekerpolder		4.82902	52.34125	district list on disk: centre of the outline of "Riekerpolder"
+https://adamlink.nl/geo/district/wittenburg/884	Wittenburg		4.92237	52.37177	district list on disk: centre of the outline of "Wittenburg"
+https://adamlink.nl/geo/district/osdorper-binnenpolder/713	Osdorper Binnenpolder		4.77692	52.37883	district list on disk: centre of the outline of "Osdorper Binnenpolder"
+https://adamlink.nl/geo/district/kadijken/889	Kadijken		4.91786	52.36843	district list on disk: centre of the outline of "Kadijken"
+https://adamlink.nl/geo/district/eendrachtspark/712	Eendrachtspark		4.80982	52.38265	district list on disk: centre of the outline of "Eendrachtspark"
+https://adamlink.nl/geo/district/staatsliedenbuurt/634	Staatsliedenbuurt		4.87407	52.38234	district list on disk: centre of the outline of "Staatsliedenbuurt"
+https://adamlink.nl/geo/district/middelveldsche-akerpolder/604	Middelveldsche Akerpolder		4.78278	52.34973	district list on disk: centre of the outline of "Middelveldsche Akerpolder"
+https://adamlink.nl/geo/district/driemond/618	Driemond		5.01216	52.31320	district list on disk: centre of the outline of "Driemond"
+https://adamlink.nl/geo/district/nellestein/615	Nellestein		4.99243	52.30719	district list on disk: centre of the outline of "Nellestein"
+https://adamlink.nl/geo/district/betondorp/577	Betondorp		4.94023	52.34127	district list on disk: centre of the outline of "Betondorp"
+https://adamlink.nl/geo/district/javaeiland/979	Java-eiland		4.92845	52.37934	district list on disk: centre of the outline of "Java-eiland"
+https://adamlink.nl/geo/district/weesperbuurt/878	Weesperbuurt		4.90667	52.36425	district list on disk: centre of the outline of "Weesperbuurt"
+https://adamlink.nl/geo/district/banne-buiksloot/590	Banne Buiksloot	Buiksloterbanne	4.91756	52.40729	district list on disk: centre of the outline of "Banne Buiksloot"
+https://adamlink.nl/geo/district/vliegenbos/1116	Vliegenbos	W.H. Vliegenbos	4.93250	52.38924	district list on disk: centre of the outline of "Vliegenbos"
+https://adamlink.nl/geo/district/houthavens/632	Houthaven		4.88431	52.39371	district list on disk: centre of the outline of "Houthavens"
+https://adamlink.nl/geo/district/dorp-sloten/756	Sloten		4.79724	52.34148	district list on disk: centre of the outline of "Dorp Sloten"
+https://adamlink.nl/geo/district/oostelijke-eilandenkadijken/629	Oostelijke Eilanden		4.92196	52.37086	district list on disk: centre of the outline of "Oostelijke Eilanden/Kadijken"
+name:IJburg	IJburg		4.99674	52.35455	by hand: the point of the IJburglaan (street index) nearest to the centre of the district "Haveneiland Noordoost", the middle of IJburg
+name:Haveneiland	Haveneiland		5.0052523	52.3513798	by hand: the point of the IJburglaan (street index) nearest to the centre of the district "Haveneiland Noord"
+name:Steigereiland	Steigereiland		4.98103	52.36244	by hand: the point of the IJburglaan (street index) nearest to the centre of the district "Steigereiland Zuid"
+name:Rieteilanden	Rieteilanden		4.99812	52.34939	by hand: half way between the centres of the districts "Haveneiland Zuidwest/Rieteiland West" and "Rieteiland Oost"
+name:Venserpolder	Venserpolder		4.94558	52.32230	by hand: half way between the centres of the districts "Venserpolder West" and "Venserpolder Oost"
+name:Slotermeer	Slotermeer		4.82001	52.3782742	street index: middle of the Slotermeerlaan, the main street of the neighbourhood
+name:Noord	Noord		4.93482	52.40063	street index: middle of the Buikslotermeerplein, the centre of the city district
+name:Zuidoost	Zuidoost		4.95599	52.31514	street index: middle of the Bijlmerplein, the centre of the city district
+name:Centrum	Centrum		4.89208	52.3731572	street index: middle of the Dam
+name:Schellingwoude	Schellingwoude		4.95774	52.38597	street index: middle of the Schellingwouderdijk, the dike the village lies along
+name:Durgerdam	Durgerdam		4.98711	52.37637	street index: middle of the Durgerdammerdijk, the dike the village lies along
+name:Polderweggebied	Polderweggebied		4.93535	52.35813	street index: middle of the Polderweg
+name:Spaarndammerbuurt	Spaarndammerbuurt		4.87898	52.38993	street index: middle of the Spaarndammerstraat, the main street of the neighbourhood
+name:Baarsjes	Baarsjes		4.85859	52.36347	street index: middle of the Baarsjesweg
+name:Jodenbuurt	Jodenbuurt		4.90324	52.3687594	street index: middle of the Jodenbreestraat, the main street of the neighbourhood
+name:Indische Buurt	Indische Buurt		4.93908	52.36391	street index: middle of the Javaplein, the central square of the neighbourhood
+name:Oost-Watergraafsmeer	Oost-Watergraafsmeer		4.9281496	52.3554353	by hand: the end of the Linnaeusstraat (street index) nearest to the Wikidata position of the Watergraafsmeer, where Oost and the Watergraafsmeer meet
+name:Singelgracht	Singelgracht		4.89361	52.35870	by hand: in the water half way between the middle of the Weteringschans and the Stadhouderskade (street index)
+name:Open Havenfront	Open Havenfront		4.90115	52.37740	by hand: in the water half way between the middle of the Stationsplein and the Prins Hendrikkade (street index)
+name:Westertoegang	Westertoegang		4.89574	52.38004	by hand: the water west of the Central Station, half way between the Droogbak and the Stationsplein (street index) where they come nearest
+name:Oostertoegang	Oostertoegang		4.90541	52.37683	by hand: the water east of the Central Station, half way between the middle of the Oosterdoksstraat and the Stationsplein (street index)
+name:Oosterdoksdoorgang	Oosterdoksdoorgang		4.91099	52.37753	by hand: the passage between the Oosterdok and the IJ, half way between the Oosterdokskade and the Piet Heinkade (street index) where they come nearest
+name:Coenhaven	Coenhaven		4.85990	52.40366	street index: middle of the Coenhavenweg, the quay road of this harbour
+name:Westhaven	Westhaven		4.82384	52.41403	street index: middle of the Westhavenweg, the quay road of this harbour
+name:Vlothaven	Vlothaven		4.85406	52.40369	street index: middle of the Vlothavenweg, the quay road of this harbour
+name:Minervahaven	Minervahaven		4.87550	52.39920	street index: middle of the Minervahavenweg, the quay road of this harbour
+name:Sixhaven	Sixhaven		4.90700	52.38315	street index: middle of the Sixhavenweg, the road along this harbour
+name:Haarlemmervaart	Haarlemmervaart		4.84642	52.38500	by hand: on the Haarlemmerweg (street index), which runs along this canal, at the point nearest to the Wikidata position of Sloterdijk
+name:Noordhollandsch Kanaal	Noordhollandsch Kanaal		4.9213626	52.3992699	by hand: on the Noordhollandschkanaaldijk (street index), the dike along this canal, at the point nearest to the centre of the district "Buiksloterdijk West"
+name:Zuider Amstelkanaal	Zuider Amstelkanaal		4.87017	52.34456	street index: middle of the Stadionkade, a quay of this canal
+name:Noorder Amstelkanaal	Noorder Amstelkanaal		4.88292	52.35072	street index: middle of the Reijnier Vinkeleskade, a quay of this canal
+name:IJhaven	IJhaven		4.93478	52.37606	by hand: in the water half way between the middle of the Javakade and the Veemkade (street index)
+name:Wittenburgervaart	Wittenburgervaart		4.92330	52.37078	by hand: half way between the middle of the Oostenburgervoorstraat and the Kleine Wittenburgerstraat (street index), the streets on either side of this water
+name:Waalseilandsgracht	Waalseilandsgracht		4.90359	52.37435	street index: middle of the Binnenkant, the quay of this canal
+name:Prinseneilandsgracht	Prinseneilandsgracht		4.88603	52.38602	by hand: half way between the middle of the Nieuwe Teertuinen and the Prinseneiland (street index), the quays of this canal
+name:Westerkanaal	Westerkanaal		4.88540	52.39177	street index: middle of the Houtmankade, the quay of this canal
+name:Lozingskanaal	Lozingskanaal		4.93912	52.36612	by hand: on the Zeeburgerdijk (street index), which runs along this canal, at the point nearest to the Javaplein
+name:Sloterplas	Sloterplas		4.82087	52.36753	by hand: in the lake, half way between the centres of the districts "Sloterpark" (west shore) and "Oostoever Sloterplas" (east shore)
+name:Buiten IJ	Buiten IJ		4.97363	52.37367	by hand: in the water half way between the centres of the districts "Durgerdam" and "Zeeburgereiland Noordoost"
+name:Oranjesluizen	Oranjesluizen		4.95823	52.38016	by hand: half way between the centres of the districts "Schellingwoude West" and "Zeeburgereiland Noordwest", the two ends of the locks
+name:Leidsebosje	Leidsebosje		4.881511	52.3633097	by hand: where the Leidseplein and the Leidsekade (street index) meet, the corner this small park lies on
+name:Florapark	Florapark		4.91764	52.39378	street index: middle of the Wingerdweg, the road along this park
+name:Lutkemeerpolder	Lutkemeerpolder		4.77242	52.36364	street index: middle of the Lutkemeerweg, the road through this polder
+name:Sloterdijkermeerpolder	Sloterdijkermeerpolder		4.83094	52.37099	street index: middle of the former Sloterdijkermeerweg, the road through this polder

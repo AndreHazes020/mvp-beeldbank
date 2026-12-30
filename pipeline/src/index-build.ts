@@ -35,17 +35,24 @@
  *    of points.json with exactly the same position `p`, and in the file of every street it is
  *    linked to;
  *  - street precision (`pr: 's'`): in the file of every street it is linked to (`st`, the
- *    street it is shown on first);
+ *    street it is shown on first). It is behind the marker of that first street only, and only
+ *    that street counts it in `streetLevel`;
  *  - area precision (`pr: 'r'`): in the file of its area (`ar`), and of a street when it is
  *    linked to one. Never in points.json or the cells.
  *
- * Streets without a line: the street list has no line for some streets (many are gone). Such a
- * street is drawn as one point when its place is known: the point the street list gives, else
- * the place where the images shown on that street were put, else its busiest address pin. When
- * none of these exists the street gets no feature in streets.geojson. It is still in
+ * Streets without a line: the street list has no line for some streets (many are gone). When the
+ * list gives such a street a point, it is drawn as that point. When the list has no shape at
+ * all, the street is drawn as one point only where decision D9 gives it a place: the middle of
+ * the addresses that the address tables know for the street, else the position Wikidata gives
+ * the street. These are the two places where the placement step puts a street-level image of
+ * such a street, so the point is where its own street-level images are. The stage reads both
+ * from the files of `build:geo` (`loadStreetPlaces`); the builder gets them as `streetPlace`.
+ * When neither exists the street gets no feature in streets.geojson. It is still in
  * streets.json and has its file, so its images can be found by its name; each of them shows at
- * its own position `p`, on the street it is shown on. The index does not make up a place from
- * those positions: they are places on other streets.
+ * its own position `p`: an address pin, an area, or a place on another street it names.
+ * The index never makes up a place from those positions. It did once, from the busiest address
+ * pin in the street's file, and on the real data that pin was often the pin of another street,
+ * kilometres away.
  *
  * Pictures: an image of group 3 shows as a line of text, so it gets no picture address, pixel
  * size or print sizes here. A small picture whose address is not https is left out for every
@@ -66,179 +73,36 @@ import fsp from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { OUT, WORK, loadSettings } from './config.ts';
-import { loadStreets, type Street, type StreetIndex } from './geo/streets.ts';
+import { loadWikidataCoords } from './geo/buildings.ts';
+import { GEO_DIRS, loadStreets, type GeoDirs, type Street, type StreetIndex } from './geo/streets.ts';
 import { readJsonl } from './lib/files.ts';
 import { lonLatToTile } from './lib/geo.ts';
-import type { FrameKind, Kind, PlacedImage, SizeCode, SourceId } from './schema.ts';
-
-/** Most images in one street or area file. */
-export const PAGE_SIZE = 1000;
-/** Most images in one cell file; a tile with more is split, down to `CELL_MAX_ZOOM`. */
-export const CELL_LIMIT = 1500;
-export const CELL_MIN_ZOOM = 14;
-export const CELL_MAX_ZOOM = 17;
+import { AMSTERDAM_BOX, loadAddressBook, type AddressBook } from './place/placement.ts';
+import type { PlacedImage } from './schema.ts';
+import { CELL_LIMIT, CELL_MAX_ZOOM, CELL_MIN_ZOOM, PAGE_SIZE } from '../../shared/index-format.ts';
+import type { FolderSize, IndexArea, IndexCell, IndexImage, IndexManifest, IndexPoint, IndexStreet, PartSize } from '../../shared/index-format.ts';
 
 // ---------------------------------------------------------------------------------------------
-// The shapes in the files
+// The shapes in the files and the limits of the files are in `shared/index-format.ts`, where the
+// web app reads them too. They are offered from here under the same names as before.
 
-/** One image in a cell, street or area file. A field that is absent, empty or not allowed is left out. */
-export interface IndexImage {
-  /** `<source>:<id at the source>` */
-  id: string;
-  /** source */
-  s: SourceId;
-  /** kind */
-  k: Kind;
-  /** kind of frame */
-  fk: FrameKind;
-  /** title */
-  t: string;
-  /** makers; left out when none is known */
-  m?: string[];
-  /** first and last year */
-  y: [number, number];
-  /** `[lon, lat]`, 5 decimals. For a street or area image: the point of the street or area it is shown at. */
-  p: [number, number];
-  /** precision: address, street or area */
-  pr: 'a' | 's' | 'r';
-  /** ids of the streets it is linked to, the street it is shown on first; left out when none */
-  st?: number[];
-  /** id of its area; only with `pr: 'r'` */
-  ar?: number[];
-  /** rights group, design rule 8 */
-  g: 1 | 2 | 3;
-  /** for sale */
-  fs: boolean;
-  /** sizes that are sharp enough; left out when none; never for group 3 */
-  sz?: SizeCode[];
-  /** sensitive, design rule 12 */
-  sn: boolean;
-  /** small picture, https only; never for group 3 */
-  th?: string;
-  /** print file; never for group 3 */
-  pu?: string;
-  /** pixels of the print file; never for group 3 */
-  w?: number;
-  h?: number;
-  /** credit line */
-  c: string;
-  /** page of the record at the source */
-  u?: string;
-  /** archive image number */
-  an?: string;
-  /** code from the archive's picture address or detail link */
-  au?: string;
-}
-
-export interface IndexStreet {
-  /** The number at the end of `uri`. Names the files `street/<id>.json` and the feature in streets.geojson (a street whose place is not known has no feature). */
-  id: number;
-  uri: string;
-  name: string;
-  /** First and last year the street existed, when the street list knows them. */
-  since?: number;
-  until?: number;
-  /** Images in the street's file. */
-  n: number;
-  /** How many of those are street-level: the images behind the marker of the street. The others have an address pin or an area marker of their own. */
-  streetLevel: number;
-  /** How many of the `n` are for sale. */
-  sale: number;
-  /** First year of a decade to the number of images whose years touch it. One image can count in several. */
-  decades: Record<string, number>;
-}
-
-export interface IndexArea {
-  /** Names the files `area/<id>.json`. */
-  id: number;
-  /** `wd:Q…` or an Adamlink address: the same from run to run. */
-  key: string;
-  name: string;
-  lon: number;
-  lat: number;
-  n: number;
-  sale: number;
-  decades: Record<string, number>;
-}
-
-/** One address pin: every address image at this position. */
-export type IndexPoint = [lon: number, lat: number, n: number, sale: number, withPicture: number, firstYear: number, lastYear: number];
-
-/** One leaf tile and the number of address images in it. */
-export type IndexCell = [z: number, x: number, y: number, n: number];
-
-export interface PartSize {
-  files: number;
-  bytes: number;
-  gzipBytes: number;
-}
-
-export interface FolderSize extends PartSize {
-  /** Images written in the files of the folder. An image linked to two streets is written twice. */
-  entries: number;
-  /** The file with the most bytes. */
-  largest: { file: string; bytes: number; gzipBytes: number; images: number } | null;
-}
-
-export interface IndexManifest {
-  pageSize: number;
-  cellLimit: number;
-  cellMinZoom: number;
-  cellMaxZoom: number;
-  /** The setting "archive pictures" this index was built with (it decides `withPicture`). */
-  archivePictures: boolean;
-  counts: {
-    /** Lines read from the placed images. */
-    read: number;
-    notOnMap: number;
-    /** Images in the index. */
-    images: number;
-    address: number;
-    street: number;
-    area: number;
-    forSale: number;
-    withPicture: number;
-    perGroup: Record<string, number>;
-    streets: number;
-    streetsWithLine: number;
-    streetsAsPoint: number;
-    /** Streets with images but without a line or a known place: listed in streets.json, not in streets.geojson. */
-    streetsWithoutShape: number;
-    areas: number;
-    points: number;
-    cells: number;
-    cellsPerZoom: Record<string, number>;
-    largestCell: IndexCell | null;
-    /** Every image once per decade its years touch. */
-    decades: Record<string, number>;
-  };
-  /** Records that say they are on the map but cannot be shown as they are. All 0 on good input. */
-  problems: {
-    /** No placement, or a position that is not a number: left out. */
-    onMapWithoutPlace: number;
-    /** No year at all: left out. */
-    onMapWithoutYear: number;
-    /** A second record with an id that is already in the index: left out. */
-    duplicateIds: number;
-    /** Links to a street that is not in the street list: the link is skipped. */
-    unknownStreetLinks: number;
-    /** Street-level images none of whose streets is in the street list: left out. */
-    streetImagesWithoutStreet: number;
-    /** Area images without an area key: kept, under a key made from the name or the position. */
-    areaImagesWithoutKey: number;
-  };
-  /** Size per part. A name that ends in `/` is a folder. */
-  parts: Record<string, PartSize & Partial<FolderSize>>;
-  /** Every file but this manifest. */
-  total: PartSize;
-}
+export { CELL_LIMIT, CELL_MAX_ZOOM, CELL_MIN_ZOOM, PAGE_SIZE };
+export type { FolderSize, IndexArea, IndexCell, IndexImage, IndexManifest, IndexPoint, IndexStreet, PartSize };
 
 /** Receives every file of the index: its path inside the index folder and its text. */
 export type IndexSink = (path: string, text: string) => void | Promise<void>;
 
+/** The place of a street that the street list has no line and no point for; nothing when no place is known. */
+export type StreetPlace = (street: Street) => [number, number] | undefined;
+
 export interface IndexOptions {
   /** The setting "archive pictures" (design rule 10). */
   archivePictures: boolean;
+  /**
+   * Where to draw a street that the street list has no shape for (decision D9): see
+   * `streetPlaceFrom`. Left out, or no answer for a street: that street gets no feature.
+   */
+  streetPlace?: StreetPlace;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -295,6 +159,11 @@ function text(v: unknown): string | undefined {
 
 function pixels(v: unknown): number | undefined {
   return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : undefined;
+}
+
+/** True for `[lon, lat]` with two real numbers. */
+function isPosition(v: unknown): v is [number, number] {
+  return Array.isArray(v) && v.length >= 2 && Number.isFinite(v[0]) && Number.isFinite(v[1]);
 }
 
 /** Adds one image to the count of every decade from `from` to `to`. */
@@ -356,7 +225,7 @@ interface Entry {
   group: number;
   picture: boolean;
   streetIds: number[];
-  /** The street the image is shown on, when that street is in the list. */
+  /** The street the image is shown on: the first of its streets that is in the street list (`st[0]` in the files). */
   shownOn: number | undefined;
   areaKey: string | undefined;
   areaName: string;
@@ -426,6 +295,44 @@ function roundedLines(street: Street): [number, number][][] {
     if (part.length >= 2) parts.push(part);
   }
   return parts;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The place of a street without a line (decision D9)
+
+/** The Wikidata item of a street as the position list names it: `Q…` in capitals. */
+function wikidataItem(value: string | undefined): string | undefined {
+  return value === undefined ? undefined : /Q\d+/i.exec(value)?.[0].toUpperCase();
+}
+
+function inAmsterdamBox(p: [number, number]): boolean {
+  return p[0] >= AMSTERDAM_BOX.west && p[0] <= AMSTERDAM_BOX.east && p[1] >= AMSTERDAM_BOX.south && p[1] <= AMSTERDAM_BOX.north;
+}
+
+/**
+ * The two places decision D9 allows for a street that the street list has no line and no point
+ * for: the middle of the addresses that the address tables know for the street, else the
+ * position Wikidata gives the street. A place outside the Amsterdam box does not count. Neither:
+ * no place, and the street is not drawn.
+ *
+ * The placement step puts a street-level image of such a street at the same place, by the same
+ * two lookups (`streetPosition` in place/placement.ts, which that file keeps to itself). So the
+ * point of the street is where its own street-level images are, as long as the index is built
+ * with the address tables and Wikidata positions the images were placed with.
+ */
+export function streetPlaceFrom(addresses: Pick<AddressBook, 'centre'>, wikidataCoords: ReadonlyMap<string, [number, number]>): StreetPlace {
+  return (street) => {
+    const centre = addresses.centre(street.uri);
+    if (isPosition(centre) && inAmsterdamBox(centre)) return [centre[0], centre[1]];
+    const item = wikidataItem(street.wikidata);
+    const listed = item === undefined ? undefined : wikidataCoords.get(item);
+    return isPosition(listed) && inAmsterdamBox(listed) ? [listed[0], listed[1]] : undefined;
+  };
+}
+
+/** `streetPlaceFrom` over the address tables and the Wikidata positions that `build:geo` wrote. */
+export async function loadStreetPlaces(streets: StreetIndex, dirs: GeoDirs = GEO_DIRS): Promise<StreetPlace> {
+  return streetPlaceFrom(await loadAddressBook(streets, dirs), await loadWikidataCoords(dirs));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -521,7 +428,7 @@ export async function buildIndex(
       // A print file alone is not one: the browser never loads it.
       picture: image.th !== undefined || (archivePictures && image.g === 2 && image.au !== undefined),
       streetIds: streetIdsOfImage,
-      shownOn: uris.length > 0 ? idOfUri.get(uris[0]) : undefined,
+      shownOn: streetIdsOfImage[0],
       areaKey,
       areaName,
     });
@@ -624,7 +531,9 @@ export async function buildIndex(
     for (const e of members) {
       addDecades(decades, e.from, e.to);
       if (e.forSale) sale++;
-      if (e.precision === 's') streetLevel++;
+      // A street-level image is behind the marker of one street: the one it is shown on first.
+      // In the file of any other street it is a find by name only, and is not counted there.
+      if (e.precision === 's' && e.shownOn === id) streetLevel++;
     }
     const listed: IndexStreet = {
       id,
@@ -645,25 +554,12 @@ export async function buildIndex(
       geometry = { type: 'MultiLineString', coordinates: lines };
       streetsWithLine++;
     } else {
-      // No line: the point the street list gives, else the place where the images shown on this
-      // street were put (the placement worked that out), else its busiest address pin.
-      // Nothing else is tried. The other images in the street's file are shown on another street
-      // or in an area, and their positions are places there: measured on the real data, a point
-      // taken from them lay more than 150 m from the street in 8 of the 10 cases that could be checked.
-      let point: [number, number] | undefined;
-      if (Array.isArray(street.point) && Number.isFinite(street.point[0]) && Number.isFinite(street.point[1])) {
-        point = [round6(street.point[0]), round6(street.point[1])];
-      } else {
-        const own = new PositionCount();
-        const pinned = new PositionCount();
-        for (const e of members) {
-          if (e.precision === 'a') pinned.add(e.lon, e.lat);
-          if (e.precision === 's' && e.shownOn === id) own.add(e.lon, e.lat);
-        }
-        point = own.most() ?? pinned.most();
-      }
-      if (point !== undefined) {
-        geometry = { type: 'Point', coordinates: point };
+      // No line: the point the street list gives, else the place decision D9 gives the street
+      // (`streetPlace`). Nothing else is tried, and nothing is worked out from the images in the
+      // street's file: their positions are address pins and places on other streets.
+      const place = isPosition(street.point) ? street.point : opts.streetPlace?.(street);
+      if (isPosition(place)) {
+        geometry = { type: 'Point', coordinates: [round6(place[0]), round6(place[1])] };
         streetsAsPoint++;
       } else {
         streetsWithoutShape++;
@@ -823,7 +719,7 @@ export async function buildIndex(
  * leaves the earlier index as it was, and a run that succeeds leaves no file of an earlier run
  * behind.
  */
-export async function writeIndex(o: { placedPath: string; outDir: string; streets: StreetIndex; archivePictures: boolean }): Promise<IndexManifest> {
+export async function writeIndex(o: { placedPath: string; outDir: string; streets: StreetIndex; archivePictures: boolean; streetPlace?: StreetPlace }): Promise<IndexManifest> {
   if (!existsSync(o.placedPath)) throw new Error(`${o.placedPath} is missing: run "npm run pipeline -- merge" first`);
   const tmp = `${o.outDir}.tmp`;
   const old = `${o.outDir}.old`;
@@ -832,7 +728,7 @@ export async function writeIndex(o: { placedPath: string; outDir: string; street
   await fsp.mkdir(tmp, { recursive: true });
   const made = new Set<string>([tmp]);
   try {
-    const manifest = await buildIndex(readJsonl<PlacedImage>(o.placedPath), o.streets, { archivePictures: o.archivePictures }, async (path, body) => {
+    const manifest = await buildIndex(readJsonl<PlacedImage>(o.placedPath), o.streets, { archivePictures: o.archivePictures, streetPlace: o.streetPlace }, async (path, body) => {
       const full = join(tmp, path);
       const dir = dirname(full);
       if (!made.has(dir)) {
@@ -886,12 +782,22 @@ export function summaryLines(m: IndexManifest): string[] {
   return lines;
 }
 
+/**
+ * The work of the stage: reads the street list and the places of the streets without a line
+ * from the files of `build:geo` in `dirs`, and writes the index of the placed images into `outDir`.
+ */
+export async function runIndex(o: { placedPath: string; outDir: string; archivePictures: boolean; dirs?: GeoDirs }): Promise<IndexManifest> {
+  const dirs = o.dirs ?? GEO_DIRS;
+  const streets = await loadStreets(dirs);
+  const streetPlace = await loadStreetPlaces(streets, dirs);
+  return writeIndex({ placedPath: o.placedPath, outDir: o.outDir, streets, archivePictures: o.archivePictures, streetPlace });
+}
+
 export const stages: Record<string, (args: string[]) => Promise<void>> = {
   index: async () => {
-    const streets = await loadStreets();
     const settings = loadSettings();
     const outDir = join(OUT, 'index');
-    const manifest = await writeIndex({ placedPath: join(WORK, 'placed.jsonl.gz'), outDir, streets, archivePictures: settings.archivePictures });
+    const manifest = await runIndex({ placedPath: join(WORK, 'placed.jsonl.gz'), outDir, archivePictures: settings.archivePictures });
     for (const line of summaryLines(manifest)) process.stderr.write(`[index] ${line}\n`);
     process.stderr.write(`[index] written to ${outDir}\n`);
   },

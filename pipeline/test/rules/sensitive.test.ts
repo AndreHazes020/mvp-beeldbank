@@ -83,7 +83,10 @@ describe('isSensitive', () => {
     // The museum's own subject line, which is the description of its records about the exhibition.
     const rubric = 'Onderwerpsrubriek binnen de Atlas Amsterdam: 1883 Internationale Koloniale Uitvoerhandel Tentoonstelling.';
     expect(isSensitive({ title: 'Plattegrond van de Wereldtentoonstelling van 1883 te Amsterdam', description: rubric }, words)).toBe(true);
-    expect(isSensitive({ title: 'Plattegrond van de Wereldtentoonstelling van 1883 te Amsterdam' }, words)).toBe(false);
+    // The other name of the exhibition is not in the list. The rules below find it: by the year
+    // of the image, or, as here, because the title names the exhibition with its year.
+    expect(isSensitive({ title: 'Plattegrond van de Wereldtentoonstelling van 1883 te Amsterdam' }, words)).toBe(true);
+    expect(isSensitive({ title: 'Plattegrond van de Wereldtentoonstelling te Amsterdam' }, words)).toBe(false);
   });
 
   describe('years', () => {
@@ -173,6 +176,114 @@ describe('isSensitive', () => {
       expect(isSensitive({ title: 'Razzia' }, [])).toBe(false);
       expect(isSensitive({ title: 'Razzia' }, ['', '  '])).toBe(false);
     });
+  });
+});
+
+describe('the exhibition of 1883 under either name: the year 1883 and the word "tentoonstelling"', () => {
+  const words = loadSensitiveWords();
+  const in1883 = (title: string, description?: string): boolean => isSensitive({ title, description, yearFrom: 1883, yearTo: 1883 }, words);
+
+  it('marks the titles that call it the world exhibition, which the word list does not hold', () => {
+    expect(in1883('Affiche voor de Wereldtentoonstelling van 1883 te Amsterdam')).toBe(true);
+    expect(in1883('Javaanse kampong op de Wereldtentoonstelling in Amsterdam, 1883')).toBe(true);
+    expect(in1883('De Tentoonstelling')).toBe(true);
+    expect(in1883('Internationale Tentoonstelling te Amsterdam in 1883')).toBe(true);
+  });
+
+  it('looks in the description too, and inside a longer word', () => {
+    expect(in1883('Van Baerlestraat 33', 'Gezien naar het tentoonstellingsterrein, het latere Museumplein en omgeving.')).toBe(true);
+    expect(in1883('Politie algemeen', 'Links het ingangsgebouw van de Internationale Tentoonstelling van 1883.')).toBe(true);
+    expect(in1883('Tentoonstellingsspel, bordspel')).toBe(true);
+    expect(in1883('Hoofdgebouw van de uitvoerhandeltentoonstelling')).toBe(true);
+    expect(in1883('WERELDTENTOONSTELLING')).toBe(true);
+  });
+
+  it('counts a range of years that holds 1883, and a single year given at one end', () => {
+    const titled = (yearFrom?: number, yearTo?: number): boolean => isSensitive({ title: 'Gebouw op de Wereldtentoonstelling', yearFrom, yearTo }, words);
+    expect(titled(1882, 1884)).toBe(true);
+    expect(titled(1858, 1883)).toBe(true);
+    expect(titled(1883, 1900)).toBe(true);
+    expect(titled(1883, undefined)).toBe(true);
+    expect(titled(undefined, 1883)).toBe(true);
+  });
+
+  it('does not act on the word in another year, or without a date', () => {
+    const titled = (yearFrom?: number, yearTo?: number): boolean => isSensitive({ title: 'Gebouw op de Wereldtentoonstelling', yearFrom, yearTo }, words);
+    expect(titled(1884, 1884)).toBe(false);
+    expect(titled(1870, 1882)).toBe(false);
+    expect(titled(1895, 1895)).toBe(false);
+    expect(titled(1884, undefined)).toBe(false);
+    expect(titled(undefined, undefined)).toBe(false);
+    expect(isSensitive({ title: 'Tentoonstelling in het Stedelijk Museum', yearFrom: 1913, yearTo: 1913 }, words)).toBe(false);
+  });
+
+  it('does not act on the year alone', () => {
+    expect(in1883('Dam met het Paleis')).toBe(false);
+    expect(in1883('Dam', 'Gezien naar de Nieuwe Kerk.')).toBe(false);
+    expect(in1883('Tentoongestelde voorwerpen in een vitrine')).toBe(false);
+  });
+
+  it('does not need the word list: the rule is in the code', () => {
+    expect(isSensitive({ title: 'Wereldtentoonstelling op het Museumplein', yearFrom: 1883, yearTo: 1883 }, [])).toBe(true);
+    expect(isSensitive({ title: 'Wereldtentoonstelling op het Museumplein', yearFrom: 1884, yearTo: 1884 }, [])).toBe(false);
+  });
+
+  it('does not trip over a year that is no number or a description that is no text', () => {
+    expect(isSensitive({ title: 'Wereldtentoonstelling', yearFrom: Number.NaN, yearTo: Number.NaN }, [])).toBe(false);
+    expect(isSensitive({ title: 'Dam', description: undefined, yearFrom: 1883, yearTo: 1883 }, [])).toBe(false);
+    expect(isSensitive({ title: 'Dam', description: 42 as unknown as string, yearFrom: 1883, yearTo: 1883 }, [])).toBe(false);
+  });
+});
+
+describe('the exhibition of 1883 named with its year in the text, whatever the year of the image', () => {
+  // The plates of the book "Les habitants de Suriname" (1884) are portraits of the people who were
+  // put on show in 1883. The archive dates them by the book, so the year of the image is 1884.
+  const BOOK = 'Plaat I uit de publicatie "Les habitants de Suriname: notes recueillies à l\'exposition coloniale d\'Amsterdam en 1883", door Roland Bonaparte.';
+  const sensitive = (title: string, description?: string, yearFrom?: number, yearTo?: number): boolean =>
+    isSensitive({ title, description, yearFrom, yearTo }, []);
+
+  it('marks an image of another year whose description names the exhibition of 1883', () => {
+    const portrait = `Portret en-face van een inwoner van het Surinaamse dorp, onderdeel van de Wereldtentoonstelling van 1883 op het Museumplein. ${BOOK}`;
+    expect(sensitive('Les habitants de Suriname', portrait, 1884, 1884)).toBe(true);
+    expect(sensitive('Kano en hut, onderdeel van de Wereldtentoonstelling van 1883', undefined, 1884, 1884)).toBe(true);
+    expect(sensitive('Herinnering aan de Internationale Tentoonstelling te Amsterdam in 1883', undefined, 1890, 1890)).toBe(true);
+    expect(sensitive('Tentoonstellingsterrein, Amsterdam 1883', undefined, 1900, 1900)).toBe(true);
+  });
+
+  it('reads the French name too: the book of 1884 is in French', () => {
+    expect(sensitive('Les habitants de Suriname', `Verentooi. Kleurenplaat A. ${BOOK}`, 1884, 1884)).toBe(true);
+    expect(sensitive('Colonie de Suriname', `Kaart van Suriname op schaal 1:250.000. ${BOOK}`, 1884, 1884)).toBe(true);
+    // two museum photos of people on show carry nothing but the French title of their album
+    expect(sensitive('Portret van een man uit Suriname', "Fascicule II pl. 17 uit L'exposition d'Amsterdam et la Belgique aux Pays-Bas, 1883.", 1883, 1883)).toBe(true);
+    expect(sensitive('Portret van een man uit Suriname', "Fascicule II pl. 17 uit L'exposition d'Amsterdam et la Belgique aux Pays-Bas, 1883.")).toBe(true);
+  });
+
+  it('marks it without a date as well', () => {
+    expect(sensitive('Affiche voor de Wereldtentoonstelling van 1883 te Amsterdam')).toBe(true);
+    expect(sensitive('Les habitants de Suriname', BOOK)).toBe(true);
+  });
+
+  it('wants the year after the word, within 60 characters and in the same sentence', () => {
+    // a society founded in 1883 that holds an exhibition fifty years later
+    expect(sensitive('Genootschap voor geslacht- en wapenkunde 1883-1933. Genealogisch heraldische tentoonstelling', undefined, 1933, 1933)).toBe(false);
+    expect(sensitive('Vereniging Rembrandt 1883-1983', 'Tentoonstellingsaffiche van het Rijksprentenkabinet.', 1983, 1983)).toBe(false);
+    expect(sensitive('Tentoonstelling van schilderijen. Het gebouw is van 1883', undefined, 1900, 1900)).toBe(false);
+    expect(sensitive('Tentoonstelling van bloemen en planten, gehouden in het Paleis voor Volksvlijt, geopend 1883', undefined, 1900, 1900)).toBe(false);
+    // 60 characters between the word and the year count, 61 do not
+    const between = (n: number): string => `Tentoonstelling ${'x'.repeat(n - 2)} 1883`;
+    expect(sensitive(between(60), undefined, 1900, 1900)).toBe(true);
+    expect(sensitive(between(61), undefined, 1900, 1900)).toBe(false);
+  });
+
+  it('does not take another year, or a longer number, for 1883', () => {
+    expect(sensitive('Wereldtentoonstelling van 1895 te Amsterdam', undefined, 1895, 1895)).toBe(false);
+    expect(sensitive('Tentoonstelling, inventarisnummer 18830', undefined, 1900, 1900)).toBe(false);
+    expect(sensitive('Tentoonstelling, nummer 21883', undefined, 1900, 1900)).toBe(false);
+    expect(sensitive('Gezicht op de Dam in 1883', undefined, 1900, 1900)).toBe(false);
+  });
+
+  it('does not trip over a title or a description that is no text', () => {
+    expect(isSensitive({ title: 42 as unknown as string, description: null as unknown as string, yearFrom: 1884, yearTo: 1884 }, [])).toBe(false);
   });
 });
 

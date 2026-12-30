@@ -48,14 +48,17 @@ export interface Placement {
   lon: number;                // WGS84; for 'street' a representative point on the primary street, for 'area' the area's own point
   lat: number;
   streetUris: string[];       // every Adamlink street the image is linked to, primary first
-  areaKey?: string;           // precision 'area': stable key of the water, neighbourhood or other area ('wd:Q...' or an Adamlink URI)
+  areaKey?: string;           // precision 'area': stable key of the water, neighbourhood or other area: 'wd:Q...', an Adamlink URI, or 'name:<name>' for an area of rules/areas.tsv that has neither
   areaName?: string;          // precision 'area': name to show
   houseNumber?: string;
   pointCount?: number;        // hisgis: number of linked points
   spreadM?: number;           // hisgis: largest distance from the centroid, metres
 }
 
-export type SaleBlock = 'not-open' | 'no-print-file' | 'not-sharp' | 'sensitive' | 'after-1945-unchecked' | 'maker-rights' | 'setting-off';
+export type SaleBlock =
+  | 'not-open' | 'no-print-file' | 'not-sharp' | 'sensitive' | 'after-1945-unchecked' | 'maker-rights'
+  | 'archive-names-holder' // a joined image whose archive record names a rights holder, see `archiveRightsRaw`
+  | 'setting-off';
 
 export interface PlacedImage extends ImageRecord {
   placement?: Placement;
@@ -67,6 +70,7 @@ export interface PlacedImage extends ImageRecord {
   sizes: SizeCode[];          // sizes that pass the sharpness rule
   frameKind: FrameKind;
   commonsPageId?: number;     // set when a Commons file was joined to an archive record
+  archiveRightsRaw?: string;  // set with commonsPageId: the archive record's own rights text ('' when absent); rightsRaw then holds the file's
 }
 
 export interface YearRange { yearFrom?: number; yearTo?: number }

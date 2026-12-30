@@ -31,8 +31,11 @@ function deps(modules: Record<string, Module | Error>) {
   };
 }
 
+/** The modules of the map and the files of the web app. */
+const APP_MODULES = ['app-data', 'maps/outlines', 'maps/mirror', 'maps/buildings-tiles', 'maps/config'] as const;
+
 describe('STAGE_MODULES', () => {
-  it('names the eleven modules that may offer stages', () => {
+  it('names the sixteen modules that may offer stages', () => {
     expect([...STAGE_MODULES]).toEqual([
       'sources/adamlink',
       'sources/rijksmuseum',
@@ -43,9 +46,18 @@ describe('STAGE_MODULES', () => {
       'place/placement',
       'merge',
       'index-build',
+      'app-data',
       'measure',
       'maps/check',
+      'maps/outlines',
+      'maps/mirror',
+      'maps/buildings-tiles',
+      'maps/config',
     ]);
+  });
+
+  it('names no module twice', () => {
+    expect(new Set(STAGE_MODULES).size).toBe(STAGE_MODULES.length);
   });
 });
 
@@ -74,6 +86,42 @@ describe('loadStages', () => {
     const d = deps({ 'geo/addresses': { loadGeocoder: () => {} }, 'geo/streets': { stages: { 'build:geo': async () => {} } } });
     const loaded = await loadStages(d.deps);
     expect([...loaded.stages.keys()]).toEqual(['build:geo']);
+    expect(loaded.problems).toEqual([]);
+  });
+
+  it('skips the modules of the app and the maps while their files do not exist yet', async () => {
+    const d = deps({
+      'index-build': { stages: { index: async () => {} } },
+      'maps/check': { stages: { 'maps:check': async () => {} } },
+    });
+    const asked: string[] = [];
+    const exists = d.deps.exists;
+    d.deps.exists = (path: string) => {
+      asked.push(path);
+      return exists(path);
+    };
+    const loaded = await loadStages(d.deps);
+    expect([...loaded.stages.keys()]).toEqual(['index', 'maps:check']);
+    expect(loaded.problems).toEqual([]);
+    // Each of them was looked for at its own place under src/, and none was imported.
+    for (const name of APP_MODULES) expect(asked.some((path) => path.endsWith(`/src/${name}.ts`))).toBe(true);
+    expect(d.imported).toEqual(['index-build', 'maps/check']);
+  });
+
+  it('collects their stages once the files are there, in the order of the list', async () => {
+    const d = deps({
+      'maps/config': { stages: { 'maps:config': async () => {} } },
+      'maps/buildings-tiles': { stages: { 'maps:buildings': async () => {} } },
+      'maps/mirror': { stages: { 'maps:mirror': async () => {} } },
+      'maps/outlines': { stages: { 'maps:outlines': async () => {} } },
+      'maps/check': { stages: { 'maps:check': async () => {} } },
+      'app-data': { stages: { 'app-data': async () => {} } },
+      'index-build': { stages: { index: async () => {} } },
+    });
+    const loaded = await loadStages(d.deps);
+    expect([...loaded.stages.keys()]).toEqual(['index', 'app-data', 'maps:check', 'maps:outlines', 'maps:mirror', 'maps:buildings', 'maps:config']);
+    expect(loaded.stages.get('maps:config')?.module).toBe('maps/config');
+    expect(loaded.stages.get('maps:buildings')?.module).toBe('maps/buildings-tiles');
     expect(loaded.problems).toEqual([]);
   });
 
@@ -128,6 +176,17 @@ describe('runCli', () => {
       ['normalize:adamlink', 'sources/adamlink'],
       ['maps:check', 'maps/check'],
     ]);
+  });
+
+  it('list works while the modules of the app and the maps do not exist yet', async () => {
+    const present = Object.fromEntries(
+      STAGE_MODULES.filter((name) => !(APP_MODULES as readonly string[]).includes(name)).map((name) => [name, { stages: { [`stage-of:${name}`]: async () => {} } }]),
+    );
+    const d = deps(present);
+    expect(await runCli(['list'], d.deps)).toBe(0);
+    expect(d.out[0]).toBe('Stages (11):');
+    expect(d.err).toEqual([]);
+    expect(d.out.join('\n')).not.toMatch(/app-data|outlines|mirror|buildings-tiles|maps\/config/);
   });
 
   it('list still works when one module is broken, and says so on the error stream', async () => {

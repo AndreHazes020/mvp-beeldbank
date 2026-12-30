@@ -2,3 +2,6 @@ node_modules/
 data/
 dist/
 *.log
+__pycache__/
+*.pyc
+web/.e2e/

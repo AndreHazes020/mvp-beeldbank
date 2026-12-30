@@ -52,13 +52,53 @@ const RIJKS_PICTURE_TYPES: Partial<Record<Kind, string[]>> = {
 
 /**
  * Dutch type labels of objects that are text, not a picture (text sheets, articles, poems ...).
- * A record with only such types is no picture. The list is here to say so; the answer does not
- * need it, because a record without a picture type is no picture either way.
+ * A record with only such types is no picture. A record that has one of them next to a picture
+ * type is a picture, unless its title says it is a text: see `titleNamesText`.
  */
 export const RIJKS_TEXT_TYPES: string[] = [
   'tekstblad', 'artikel', 'krantenknipsel', 'gedicht', 'handschrift', 'document', 'brief', 'overlijdensbericht',
   'uitnodiging', 'programma', 'entreebewijs', 'nieuwjaarswens', 'titelpagina', 'bladzijde', 'tekst',
 ];
+
+const RIJKS_TEXT_TYPE_SET: ReadonlySet<string> = new Set(RIJKS_TEXT_TYPES);
+
+/**
+ * Words that open the title of a museum record that is a text: "Tekstblad met de namen van ...",
+ * "Artikel over ...", "Aankondiging van ...". Each of them was read in the titles of the museum's
+ * Amsterdam records; a word is only here when the titles that open with it were text every time.
+ * Left out on purpose, because many of those sheets are a picture with words under it: obituary
+ * ("Overlijdensbericht met een portret van ..."), New Year's wish, title page, invitation, programme.
+ */
+const TEXT_TITLE_WORDS: string[] = [
+  'tekstblad', 'tekstbladen', 'tekst', 'teksten', 'artikel', 'artikelen', 'artikels', 'krantenknipsel', 'krantenknipsels',
+  'aankondiging', 'aankondigingen', 'bekendmaking', 'bekendmakingen', 'oproep', 'bericht', 'berichten',
+  'verklaring', 'beschrijving', 'verslag', 'lijst',
+];
+
+/** A count in front of the word: "Twee artikels over ...", "Drie artikelen over ...". */
+const TITLE_COUNT = String.raw`(?:(?:twee|drie|vier|vijf|zes|zeven|acht|negen|tien|enkele|diverse|verschillende|\d+)\s+)?`;
+
+const TEXT_TITLE = new RegExp(String.raw`^\s*${TITLE_COUNT}(?:${TEXT_TITLE_WORDS.join('|')})(?![\p{L}\p{N}-])`, 'iu');
+
+/**
+ * The title goes on to say that a picture comes with the text: "... met een portret", "... en
+ * portretten van de winnaars", "... met drie gezichten op ...", "... met afbeeldingen van ...",
+ * "Artikel en kaart ...". The picture word has to follow "met" or "en" within two words, so that an
+ * article about a portrait, or the announcement of a performance, stays a text.
+ */
+const TITLE_ADDS_PICTURE =
+  /(?<![\p{L}\p{N}])(?:met|en)\s+(?:[\p{L}\p{N}-]+\s+){0,2}(?:groeps)?(?:portret|portretten|gezicht|gezichten|afbeelding|afbeeldingen|illustratie|illustraties|kaart|kaarten|plattegrond|plattegronden)(?![\p{L}\p{N}])/iu;
+
+/**
+ * Says whether the title of a museum record names a text and no picture: it opens with one of the
+ * words above and does not add that a portrait, a view, a picture or a map comes with it.
+ */
+export function titleNamesText(title: string): boolean {
+  if (typeof title !== 'string') return false;
+  const opening = TEXT_TITLE.exec(title);
+  if (!opening) return false;
+  return !TITLE_ADDS_PICTURE.test(title.slice(opening[0].length));
+}
 
 const RIJKS_KIND_BY_LABEL: Map<string, Kind> = new Map(
   RIJKS_KIND_ORDER.flatMap((kind) => (RIJKS_PICTURE_TYPES[kind] ?? []).map((label) => [label, kind] as [string, Kind])),
@@ -71,17 +111,27 @@ function normaliseLabel(label: string): string {
 /**
  * Kind of a Rijksmuseum object from its Dutch type labels. A whole label has to match.
  * `null` means "not a picture": only textual types (text sheet, article ...), or nothing recognised
- * (medal, album ...). A picture type next to a textual type keeps the record.
+ * (medal, album ...). A picture type next to a textual type keeps the record as that picture.
+ *
+ * With the title of the record: a record that has a textual type next to a picture type, and whose
+ * own title says it is a text ("Tekstblad ...", "Artikel over ..."), is `other`. It stays in the
+ * record file and is kept off the map as "not a picture". The labels alone cannot tell: most of
+ * the records with both kinds of type are a picture with words under or around it (a view on a
+ * book page, a portrait in a newspaper cutting, an engraved title page, a New Year's wish with a
+ * print), so they are not all set aside.
  */
-export function kindFromRijksTypes(labels: string[]): Kind | null {
+export function kindFromRijksTypes(labels: string[], title?: string): Kind | null {
   const found = new Set<Kind>();
+  let textType = false;
   for (const label of labels) {
     if (typeof label !== 'string') continue;
-    const kind = RIJKS_KIND_BY_LABEL.get(normaliseLabel(label));
+    const name = normaliseLabel(label);
+    const kind = RIJKS_KIND_BY_LABEL.get(name);
     if (kind) found.add(kind);
+    else if (RIJKS_TEXT_TYPE_SET.has(name)) textType = true;
   }
   for (const kind of RIJKS_KIND_ORDER) {
-    if (found.has(kind)) return kind;
+    if (found.has(kind)) return textType && title !== undefined && titleNamesText(title) ? 'other' : kind;
   }
   return null;
 }

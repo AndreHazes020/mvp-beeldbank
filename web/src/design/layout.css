@@ -1,0 +1,269 @@
+/*
+ * Where the parts of the app stand (App.tsx).
+ *
+ * Phone: banner, header, then the map with the search field on it and the sheet of images
+ * sliding up over it, and the time bar under the map, always in reach of the thumb.
+ *
+ * Desktop (a window of 900 px or wider): the map fills everything under the header. A column on
+ * the left carries the search field and, under it, the panel of images. The time bar floats at
+ * the bottom of the map, beside that column.
+ *
+ * The same elements in both: only their places differ, so nothing is drawn anew when a window
+ * is resized.
+ */
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--paper);
+}
+
+.skip-link {
+  position: absolute;
+  z-index: var(--z-top);
+  top: var(--space-2);
+  left: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-touch);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: var(--text-sm);
+  line-height: var(--lh-sm);
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus-visible {
+  transform: none;
+}
+
+/* ---- Header ------------------------------------------------------------------------------- */
+
+.app-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: var(--touch);
+  padding: 0 var(--space-1) 0 var(--edge);
+  border-bottom: 1px solid var(--line);
+}
+
+/* The name of the site: the serif at its display cut, never bold. */
+.app-name {
+  min-width: 0;
+  padding: var(--space-2) 0;
+  overflow: hidden;
+  font-family: var(--font-serif);
+  font-size: var(--title-sm);
+  line-height: var(--lh-title-sm);
+  font-weight: 470;
+  font-optical-sizing: auto;
+  letter-spacing: -0.012em;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lang-switch {
+  flex: none;
+  display: flex;
+}
+
+.lang-switch button {
+  position: relative;
+  min-width: var(--touch);
+  min-height: var(--touch);
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  line-height: var(--lh-sm);
+  font-weight: var(--weight-label);
+  letter-spacing: 0.02em;
+  transition: color var(--dur-quick) var(--ease);
+}
+
+.lang-switch button:hover {
+  color: var(--ink);
+}
+
+/* The language you read now: ink, with a short line under it. */
+.lang-switch button[aria-pressed='true'] {
+  color: var(--ink);
+}
+
+.lang-switch button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 0.5rem;
+  width: 1rem;
+  height: 2px;
+  margin-left: -0.5rem;
+  background: var(--ink);
+}
+
+/* ---- The parts under the header ------------------------------------------------------------ */
+
+.app-main {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The map and everything that lies on it. Cut off at its edges without becoming a box that can
+   scroll (see `.sheet-host` in components.css for why). */
+.app-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  overflow: clip;
+}
+
+.app-map {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-map);
+  background: var(--map-pale);
+}
+
+.app-map-note {
+  position: absolute;
+  z-index: var(--z-map-ui);
+  left: 50%;
+  top: 50%;
+  width: min(22rem, calc(100% - 2 * var(--edge)));
+  transform: translate(-50%, -50%);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--lh-sm);
+  text-align: center;
+}
+
+/* On a phone the column is no box of its own: the search field and the sheet stand on the map. */
+.app-side {
+  display: contents;
+}
+
+.app-search {
+  position: absolute;
+  z-index: var(--z-search);
+  top: var(--edge);
+  left: var(--edge);
+  right: var(--edge);
+}
+
+.app-timebar {
+  position: relative;
+  z-index: var(--z-timebar);
+  flex: none;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+}
+
+/* The place of the image page: over the map, the search field, the list and the time bar. It
+   has no look of its own and lets clicks through; what the image feature draws in it takes them. */
+.app-image {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-image);
+  pointer-events: none;
+}
+
+.app-image > * {
+  pointer-events: auto;
+}
+
+.app-image:empty {
+  display: none;
+}
+
+/* ---- Desktop ------------------------------------------------------------------------------- */
+
+[data-size='desktop'] .app-header {
+  min-height: 3.5rem;
+  padding: 0 var(--space-3) 0 var(--space-5);
+}
+
+[data-size='desktop'] .app-name {
+  font-size: 1.5rem;
+  line-height: 2rem;
+}
+
+[data-size='desktop'] .app-side {
+  position: absolute;
+  z-index: var(--z-search);
+  top: var(--edge);
+  left: var(--edge);
+  bottom: var(--edge);
+  width: var(--panel-w);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  pointer-events: none;
+}
+
+[data-size='desktop'] .app-side > * {
+  pointer-events: auto;
+}
+
+[data-size='desktop'] .app-search {
+  position: static;
+  flex: none;
+}
+
+[data-size='desktop'] .app-timebar {
+  position: absolute;
+  left: calc(2 * var(--edge) + var(--panel-w));
+  right: var(--edge);
+  bottom: var(--edge);
+  padding-bottom: 0;
+  border-top: 0;
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow-float);
+}
+
+/* ---- The stand-ins of the foundation task --------------------------------------------------- */
+
+/* A feature that is not built yet shows its name in its place. Feature tasks do not use this. */
+.slot-name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch);
+  padding: var(--space-2) var(--space-4);
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  line-height: var(--lh-sm);
+  letter-spacing: 0.02em;
+}
+
+.app-map > .slot-name {
+  position: absolute;
+  inset: 0;
+}
+
+.app-map > .slot-name[data-feature='pins'] {
+  inset: auto 0 30% 0;
+}
+
+.app-timebar > .slot-name {
+  min-height: 7.5rem;
+}
+
+.app-image > .slot-name {
+  height: 100%;
+  background: var(--paper);
+}
+
+.sheet-body > .slot-name {
+  min-height: 24rem;
+  align-items: flex-start;
+  border-top: 1px solid var(--line);
+}

@@ -23,8 +23,13 @@ export const STAGE_MODULES = [
   'place/placement',
   'merge',
   'index-build',
+  'app-data',
   'measure',
   'maps/check',
+  'maps/outlines',
+  'maps/mirror',
+  'maps/buildings-tiles',
+  'maps/config',
 ] as const;
 
 export type Stage = (args: string[]) => Promise<void>;

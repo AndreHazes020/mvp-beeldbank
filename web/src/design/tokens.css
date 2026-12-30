@@ -1,0 +1,157 @@
+/*
+ * The look in numbers: a quiet gallery, not a nostalgia theme.
+ *
+ * The map is the room. Everything else is paper laid on it: paper-white surfaces, ink-black
+ * text, and one accent, the red that old maps were coloured in by hand. Red marks only two
+ * things: what leads to a print, and where you stand in time. The pictures and the maps bring
+ * the rest of the colour.
+ *
+ * Shape follows use: what you touch is round (buttons, chips, the sheet), what you look at keeps
+ * the square corners of paper and frames (pictures, cards).
+ *
+ * Use these names in every stylesheet; do not write a colour, a size or a duration by hand.
+ * web/README.md explains the choices.
+ */
+
+/* The two families, Latin letters only. Titles and the large period: Fraunces, with its
+   optical-size axis, so large sizes get the fine display cut by themselves. Everything else:
+   Libre Franklin. */
+@font-face {
+  font-family: 'Fraunces Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/fraunces/files/fraunces-latin-opsz-normal.woff2') format('woff2-variations');
+  unicode-range: U+20-7E, U+A0-FF, U+131, U+152-153, U+1FA-1FB, U+22A-22D, U+2BC, U+2C6, U+2DA, U+2DC, U+300-304, U+308, U+327, U+1E08-1E09, U+1E2E-1E2F, U+1E4C-1E4F, U+1EA0-1EA1, U+1EA4-1EA7, U+1EAA-1EAD, U+1EB8-1EB9, U+1EBE-1EC1, U+1EC4-1EC7, U+1ECC-1ECD, U+1ED0-1ED3, U+1ED6-1ED9, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215;
+}
+
+@font-face {
+  font-family: 'Libre Franklin Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/libre-franklin/files/libre-franklin-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+20-7E, U+A0-AC, U+AE-FF, U+131, U+152-153, U+1FA-1FB, U+22A-22D, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-304, U+308-30A, U+323, U+327, U+1E08-1E09, U+1E2E-1E2F, U+1E4C-1E4F, U+1EA0-1EA1, U+1EA4-1EAD, U+1EB8-1EB9, U+1EBE-1EC7, U+1ECC-1ECD, U+1ED0-1ED9, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215;
+}
+
+:root {
+  /* ---- Colour ------------------------------------------------------------------------- */
+  --paper: #fbfbf8; /* the wall: every surface */
+  --white: #ffffff; /* the mat board of a framed picture, and fields you type in */
+  --ink: #1b1a17; /* text, frames, the focus ring */
+  --ink-2: #55514a; /* second-line text: makers, years, credits (7.6 to 1 on paper) */
+  --ink-3: #6f6a62; /* quiet text: hints, counts (5.1 to 1 on paper; never smaller than 12 px) */
+  --line: rgb(27 26 23 / 0.14); /* hairlines between parts */
+  --line-strong: #8a867f; /* the edge of a control (3.5 to 1 on paper) */
+  --wash: rgb(27 26 23 / 0.055); /* a quiet fill: a chip, a notice, a waiting picture */
+  --wash-2: rgb(27 26 23 / 0.1); /* the same, pressed or pointed at */
+  --red: #b3272d; /* the one accent: the red of hand-coloured maps (6.2 to 1 on paper; white on it 6.5 to 1) */
+  --red-deep: #8f1d23; /* the accent pressed or pointed at */
+  --red-wash: rgb(179 39 45 / 0.08);
+  --on-red: #ffffff;
+  --scrim: rgb(27 26 23 / 0.45); /* over the map when something opens on top of it */
+
+  /* For the map feature: today's map drawn pale, and the tone that fades in before 1900. */
+  --map-pale: #f4f3ee;
+  --map-age-tone: #e9d7ae;
+  /* A light paper grain, as a picture to lay over the map (use with background-size: 220px). */
+  --map-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .3 0 0 0 0 .2 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23g)'/%3E%3C/svg%3E");
+
+  /* ---- Type ---------------------------------------------------------------------------- */
+  --font-serif: 'Fraunces Variable', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --font-sans: 'Libre Franklin Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+
+  /* Sizes with their line heights: the classic scale 12 14 16 18 21 28 36. */
+  --text-xs: 0.75rem;
+  --lh-xs: 1rem;
+  --text-sm: 0.875rem;
+  --lh-sm: 1.25rem;
+  --text-md: 1rem;
+  --lh-md: 1.5rem;
+  --text-lg: 1.125rem;
+  --lh-lg: 1.625rem;
+  --title-sm: 1.3125rem; /* serif from here on */
+  --lh-title-sm: 1.625rem;
+  --title-md: 1.75rem;
+  --lh-title-md: 2rem;
+  --title-lg: 2.25rem;
+  --lh-title-lg: 2.5rem;
+  /* The large period on the time bar: 28 px on a phone, growing to 44 px. */
+  --period: clamp(1.75rem, 1.2rem + 2.2vw, 2.75rem);
+
+  --weight-text: 400;
+  --weight-label: 550; /* buttons, chips, badges */
+  --weight-strong: 650;
+  --weight-title: 430; /* the serif, a little under regular: it carries at size */
+
+  /* ---- Space ---------------------------------------------------------------------------- */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
+
+  --touch: 2.75rem; /* 44 px: the smallest thing a thumb has to hit */
+  --edge: 0.75rem; /* from the side of the screen to what floats on the map */
+  --panel-w: 26.25rem; /* 420 px: the panel beside the map on a desktop */
+  --search-room: 4.25rem; /* what the sheet leaves free at its highest rest: the search field */
+
+  /* ---- Corners ---------------------------------------------------------------------------- */
+  --r-look: 0; /* pictures, cards, frames */
+  --r-touch: 0.625rem; /* buttons, fields */
+  --r-pill: 999px; /* chips, round buttons */
+  --r-panel: 0.375rem; /* paper floating on the map */
+  --r-sheet: 1rem; /* the top of the sheet on a phone */
+
+  /* ---- Shadows ---------------------------------------------------------------------------- */
+  --shadow-float: 0 1px 2px rgb(27 26 23 / 0.1), 0 6px 20px -4px rgb(27 26 23 / 0.2); /* paper on the map */
+  --shadow-sheet: 0 -1px 0 rgb(27 26 23 / 0.08), 0 -12px 30px -10px rgb(27 26 23 / 0.25);
+
+  /* The framed picture of an image that is for sale: a white mat with a cut edge, a thin dark
+     frame, and the shadow the frame throws on the wall (light from the upper left). */
+  --mat: 0.625rem;
+  --mat-color: var(--white);
+  --mat-bevel: inset 0 0 0 1px rgb(27 26 23 / 0.16), inset 1px 1px 0 1px rgb(27 26 23 / 0.06);
+  --frame: 0.1875rem solid var(--ink);
+  --shadow-frame: 1px 1px 0 rgb(27 26 23 / 0.2), 3px 5px 6px -1px rgb(27 26 23 / 0.2), 8px 14px 22px -10px rgb(27 26 23 / 0.32);
+
+  /* ---- Motion ---------------------------------------------------------------------------- */
+  --dur-quick: 120ms; /* a press, a colour */
+  --dur: 220ms; /* a chip, a notice */
+  --dur-sheet: 340ms; /* the sheet between its rests */
+  --dur-map: 600ms; /* one map fading into the next */
+  --dur-fly: 1200ms; /* the map flying to a place */
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* ---- What lies on what ------------------------------------------------------------------ */
+  --z-map: 0;
+  --z-map-ui: 10; /* credits and controls the map feature adds */
+  --z-timebar: 20;
+  --z-sheet: 30;
+  --z-search: 40;
+  --z-image: 50;
+  --z-top: 60;
+}
+
+/* A desktop gets a little more air around what floats on the map. */
+@media (min-width: 900px) {
+  :root {
+    --edge: 1rem;
+    --mat: 0.75rem;
+  }
+}
+
+/* The visitor asked for less motion: nothing slides or fades. Scripts ask `reducedMotion()`. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-quick: 0ms;
+    --dur: 0ms;
+    --dur-sheet: 0ms;
+    --dur-map: 0ms;
+    --dur-fly: 0ms;
+  }
+}

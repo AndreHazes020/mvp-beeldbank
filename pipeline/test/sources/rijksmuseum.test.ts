@@ -11,6 +11,7 @@ import {
   type EdmRecord,
   type NormalizeContext,
   type RijksPlace,
+  type RijksmuseumRecord,
   type RmaRecord,
   CC0,
   PUBLIC_DOMAIN_MARK,
@@ -267,6 +268,7 @@ describe('normalizeRecord', () => {
       id: 'rijksmuseum:200100872',
       source: 'rijksmuseum',
       sourceId: '200100872',
+      objectNumber: 'KOG-AA-2-24-417',
       kind: 'drawing',
       title: 'Gezicht op bolwerk Westerbeer',
       description: 'Tekening binnen de Atlas Van Eck ingedeeld op wijknummer 24.',
@@ -353,6 +355,51 @@ describe('normalizeRecord', () => {
     expect(kindOf('titelprent', 'tekstblad')).toBe('print');
     // a type that says nothing about a picture still drops the record
     expect(normalizeRecord(edm({ sets: ['261184'], typeLabels: ['strook'] }), ctx()).dropped).toBe('not-a-picture');
+  });
+
+  it('writes the object number of the museum on the record, as the museum writes it', () => {
+    // The merge step compares it with the object number a Commons file states, letter for letter.
+    const numberOf = (r: ImageRecord): string | undefined => (r as RijksmuseumRecord).objectNumber;
+    expect(numberOf(kept(byNumber(parseOaiPage(PAGE_1), '200100872')))).toBe('KOG-AA-2-24-417');
+    expect(numberOf(kept(edm({ sets: ['261184'] })))).toBe('RP-P-TEST-1');
+    expect(numberOf(kept(edm({ sets: ['261184'], objectNumber: '  RP-P-1905-6628 ' })))).toBe('RP-P-1905-6628');
+    expect(numberOf(kept(edm({ sets: ['261184'], objectNumber: 'kog-aa-2-24-417' })))).toBe('kog-aa-2-24-417');
+  });
+
+  it('writes no object number when the record has none', () => {
+    for (const objectNumber of ['', '   ']) {
+      const record = kept(edm({ sets: ['261184'], objectNumber }));
+      expect('objectNumber' in record, JSON.stringify(objectNumber)).toBe(false);
+    }
+    // a record without a title still gets the number as its title, as before
+    const untitled = kept(edm({ sets: ['261184'], title: '' }));
+    expect(untitled.title).toBe('RP-P-TEST-1');
+    expect((untitled as RijksmuseumRecord).objectNumber).toBe('RP-P-TEST-1');
+  });
+
+  it('keeps a text sheet that also has a picture type, as kind other, when its title says it is a text', () => {
+    // The titles are read in rules/kind.ts. Here: the record stays in the file, with kind other.
+    const kindOf = (title: string, ...typeLabels: string[]): string => kept(edm({ sets: ['261184'], title, typeLabels })).kind;
+    expect(kindOf('Tekstblad met de namen van de Amsterdamse regering in 1750', 'tekstblad', 'prent')).toBe('other');
+    expect(kindOf('Artikel over de Portugese Synagoge te Amsterdam', 'fotomechanische afdruk', 'artikel')).toBe('other');
+    expect(kindOf('Aankondiging van een nummer van weekblad Asmodée', 'tekstblad', 'affiche')).toBe('other');
+    // a picture with words under it stays the picture
+    expect(kindOf('Snapshots uit Artis', 'fotomechanische afdruk', 'tekstblad')).toBe('print');
+    expect(kindOf('Overlijdensbericht met een portret van Nathan Judels', 'fotomechanische afdruk', 'overlijdensbericht')).toBe('print');
+    expect(kindOf('Artikel over de lange man Feodor Machnow met zijn portret', 'fotomechanische afdruk', 'artikel')).toBe('print');
+    // no text type among the labels: the title is not asked
+    expect(kindOf('Aankondiging lezingen van A. Besant', 'prent')).toBe('print');
+    // only a text type: dropped, as before
+    const dropped = normalizeRecord(edm({ sets: ['261184'], title: 'Tekstblad over de Dam', typeLabels: ['tekstblad'] }), ctx());
+    expect(dropped.dropped).toBe('not-a-picture');
+  });
+
+  it('keeps the other fields of a text sheet as for any record', () => {
+    const record = kept(edm({ sets: ['261184'], title: 'Artikel over de Dam', typeLabels: ['fotomechanische afdruk', 'artikel'] }));
+    expect(record.kind).toBe('other');
+    expect(record.title).toBe('Artikel over de Dam');
+    expect(record.rightsOpen).toBe(true);
+    expect(record.printUrl).toBe('https://iiif.micr.io/AbCdE/full/max/0/default.jpg');
   });
 
   it('yields no record for a deleted header', () => {
