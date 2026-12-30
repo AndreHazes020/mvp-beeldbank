@@ -1,0 +1,33 @@
+<https://data.adamlink.nl/saa/beeldbank/graphs/saa-beeldbank> {
+<http://beeldbank.amsterdam.nl/afbeelding/010001000946> <http://purl.org/dc/elements/1.1/creator> "Dirk Jurriaan Sluyter" .
+<http://beeldbank.amsterdam.nl/afbeelding/010001000946> <http://purl.org/dc/elements/1.1/creator> <https://adamlink.nl/person/vinkeles-r/2423> .
+<http://beeldbank.amsterdam.nl/afbeelding/010001000946> <http://purl.org/dc/elements/1.1/description> "Rechts van de toren Torensteeg 8 en Singel 161-163. Techniek: staalgravure." .
+<http://beeldbank.amsterdam.nl/afbeelding/010001000946> <http://purl.org/dc/elements/1.1/identifier> "010001000946" .
+<http://beeldbank.amsterdam.nl/afbeelding/010001000946> <http://purl.org/dc/elements/1.1/rights> "Auteursrechtvrij" .
+<http://beeldbank.amsterdam.nl/afbeelding/010001000946> <http://purl.org/dc/elements/1.1/source> "http://archief.amsterdam/archief/10001" .
+<http://beeldbank.amsterdam.nl/afbeelding/010001000946> <http://purl.org/dc/elements/1.1/title> "Het Singel, gezien in noordelijke richting naar de Torensluis en de Jan Rodenpoortstoren" .
+<http://beeldbank.amsterdam.nl/afbeelding/010001000946> <http://purl.org/dc/elements/1.1/type> <http://vocab.getty.edu/aat/300041273> .
+<http://beeldbank.amsterdam.nl/afbeelding/010001000946> <http://purl.org/dc/terms/provenance> "Collectie Atlas Splitgerber" .
+<http://beeldbank.amsterdam.nl/afbeelding/010001000946> <http://purl.org/dc/terms/rightsStatement> <https://creativecommons.org/publicdomain/zero/1.0/> .
+<http://beeldbank.amsterdam.nl/afbeelding/010001000946> <http://purl.org/dc/terms/spatial> <https://adamlink.nl/geo/street/singel/4088> .
+<http://beeldbank.amsterdam.nl/afbeelding/010001000946> <http://purl.org/dc/terms/spatial> <https://adamlink.nl/geo/street/torensteeg/4492> .
+<http://beeldbank.amsterdam.nl/afbeelding/010001000946> <http://rdfs.org/ns/void#inDataset> <https://data.adamlink.nl/saa/beeldbank/> .
+<http://beeldbank.amsterdam.nl/afbeelding/010001000946> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.europeana.eu/schemas/edm/ProvidedCHO> .
+<http://beeldbank.amsterdam.nl/afbeelding/010005000555> <http://purl.org/dc/elements/1.1/creator> "E. Catz" .
+<http://beeldbank.amsterdam.nl/afbeelding/010005000555> <http://purl.org/dc/elements/1.1/creator> "Römmler und Jonas" .
+<http://beeldbank.amsterdam.nl/afbeelding/010005000555> <http://purl.org/dc/elements/1.1/description> "" .
+<http://beeldbank.amsterdam.nl/afbeelding/010005000555> <http://purl.org/dc/elements/1.1/identifier> "010005000555" .
+<http://beeldbank.amsterdam.nl/afbeelding/010005000555> <http://purl.org/dc/elements/1.1/rights> "Auteursrechtvrij" .
+<http://beeldbank.amsterdam.nl/afbeelding/010005000555> <http://purl.org/dc/elements/1.1/source> "http://archief.amsterdam/archief/10005/555" .
+<http://beeldbank.amsterdam.nl/afbeelding/010005000555> <http://purl.org/dc/elements/1.1/title> "Centraal Station gezien vanaf de Prins Hendrikkade met op de voorgrond het Open Havenfront" .
+<http://beeldbank.amsterdam.nl/afbeelding/010005000555> <http://purl.org/dc/elements/1.1/type> <http://vocab.getty.edu/aat/300046300> .
+<http://beeldbank.amsterdam.nl/afbeelding/010005000555> <http://purl.org/dc/terms/provenance> "Collectie Stadsarchief Amsterdam: kabinetfoto's" .
+<http://beeldbank.amsterdam.nl/afbeelding/010005000555> <http://purl.org/dc/terms/rightsStatement> <https://creativecommons.org/publicdomain/zero/1.0/> .
+<http://beeldbank.amsterdam.nl/afbeelding/010005000555> <http://purl.org/dc/terms/spatial> "Open Havenfront" .
+<http://beeldbank.amsterdam.nl/afbeelding/010005000555> <http://purl.org/dc/terms/spatial> <https://adamlink.nl/geo/building/centraal-station/1208> .
+<http://beeldbank.amsterdam.nl/afbeelding/010005000555> <http://purl.org/dc/terms/spatial> <https://adamlink.nl/geo/street/stationsplein/4301> .
+<http://beeldbank.amsterdam.nl/afbeelding/010005000555> <http://rdfs.org/ns/void#inDataset> <https://data.adamlink.nl/saa/beeldbank/> .
+<http://beeldbank.amsterdam.nl/afbeelding/010005000555> <http://semanticweb.cs.vu.nl/2009/11/sem/hasBeginTimeStamp> "1890-01-01"^^<http://www.w3.org/2001/XMLSchema#date> .
+<http://beeldbank.amsterdam.nl/afbeelding/010005000555> <http://semanticweb.cs.vu.nl/2009/11/sem/hasEndTimeStamp> "1890-12-31"^^<http://www.w3.org/2001/XMLSchema#date> .
+<http://beeldbank.amsterdam.nl/afbeelding/010005000555> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.europeana.eu/schemas/edm/ProvidedCHO> .
+}

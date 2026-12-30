@@ -1,0 +1,31 @@
+<https://data.adamlink.nl/iisg/beeldbank/graphs/default> {
+<https://iisg.amsterdam/id/item/1000159> <http://purl.org/dc/elements/1.1/identifier> "https://iisg.amsterdam/id/item/1000159" .
+<https://iisg.amsterdam/id/item/1000159> <http://purl.org/dc/elements/1.1/rights> "pictoright" .
+<https://iisg.amsterdam/id/item/1000159> <http://purl.org/dc/elements/1.1/subject> "Liberation." .
+<https://iisg.amsterdam/id/item/1000159> <http://purl.org/dc/elements/1.1/subject> "Migrants." .
+<https://iisg.amsterdam/id/item/1000159> <http://purl.org/dc/elements/1.1/title> "[Photo.]" .
+<https://iisg.amsterdam/id/item/1000159> <http://purl.org/dc/elements/1.1/type> <http://vocab.getty.edu/aat/300046300> .
+<https://iisg.amsterdam/id/item/1000159> <http://purl.org/dc/terms/spatial> "Amsterdam. (Netherlands)" .
+<https://iisg.amsterdam/id/item/1000159> <http://rdfs.org/ns/void#inDataset> <https://data.adamlink.nl/iisg/beeldbank/> .
+<https://iisg.amsterdam/id/item/1000159> <http://semanticweb.cs.vu.nl/2009/11/sem/hasBeginTimeStamp> "1945" .
+<https://iisg.amsterdam/id/item/1000159> <http://semanticweb.cs.vu.nl/2009/11/sem/hasEndTimeStamp> "1945" .
+<https://iisg.amsterdam/id/item/1000159> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/1999/02/22-rdf-syntax-ns#Description> .
+<https://iisg.amsterdam/id/item/1000159> <http://xmlns.com/foaf/0.1/depiction> <http://hdl.handle.net/10622/30051001287363?locatt=view:level3> .
+<https://iisg.amsterdam/id/item/1053819> <http://purl.org/dc/elements/1.1/creator> <https://iisg.amsterdam/authority/person/358607> .
+<https://iisg.amsterdam/id/item/1053819> <http://purl.org/dc/elements/1.1/description> "Politieoptreden op de Westermarkt. Uit coll. Provo, F14." .
+<https://iisg.amsterdam/id/item/1053819> <http://purl.org/dc/elements/1.1/identifier> "https://iisg.amsterdam/id/item/1053819" .
+<https://iisg.amsterdam/id/item/1053819> <http://purl.org/dc/elements/1.1/rights> "pictoright" .
+<https://iisg.amsterdam/id/item/1053819> <http://purl.org/dc/elements/1.1/subject> "Biographica." .
+<https://iisg.amsterdam/id/item/1053819> <http://purl.org/dc/elements/1.1/subject> "Police." .
+<https://iisg.amsterdam/id/item/1053819> <http://purl.org/dc/elements/1.1/subject> "https://iisg.amsterdam/authority/organization/266350" .
+<https://iisg.amsterdam/id/item/1053819> <http://purl.org/dc/elements/1.1/subject> "https://iisg.amsterdam/authority/person/58601" .
+<https://iisg.amsterdam/id/item/1053819> <http://purl.org/dc/elements/1.1/subject> "https://iisg.amsterdam/authority/person/6165" .
+<https://iisg.amsterdam/id/item/1053819> <http://purl.org/dc/elements/1.1/title> "[Photo.]" .
+<https://iisg.amsterdam/id/item/1053819> <http://purl.org/dc/elements/1.1/type> <http://vocab.getty.edu/aat/300046300> .
+<https://iisg.amsterdam/id/item/1053819> <http://purl.org/dc/terms/spatial> "Amsterdam. (Netherlands)" .
+<https://iisg.amsterdam/id/item/1053819> <http://rdfs.org/ns/void#inDataset> <https://data.adamlink.nl/iisg/beeldbank/> .
+<https://iisg.amsterdam/id/item/1053819> <http://semanticweb.cs.vu.nl/2009/11/sem/hasBeginTimeStamp> "1966-03-10"^^<http://www.w3.org/2001/XMLSchema#date> .
+<https://iisg.amsterdam/id/item/1053819> <http://semanticweb.cs.vu.nl/2009/11/sem/hasEndTimeStamp> "1966-03-10"^^<http://www.w3.org/2001/XMLSchema#date> .
+<https://iisg.amsterdam/id/item/1053819> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/1999/02/22-rdf-syntax-ns#Description> .
+<https://iisg.amsterdam/id/item/1053819> <http://xmlns.com/foaf/0.1/depiction> <http://hdl.handle.net/10622/30051001362414?locatt=view:level3> .
+}

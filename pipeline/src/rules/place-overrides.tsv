@@ -1,0 +1,36 @@
+# Hand corrections of the place of single images (decision F1). Applied last in the placement step.
+#
+# Columns, separated by tabs: image id, action, value, a note.
+#   off     the image stays off the map (no value)
+#   street  value: the Adamlink URI of the street; the image is shown on that street
+#   point   value: lon,lat (WGS84, longitude first); the image is shown at that spot, at address level
+#           (a spot outside the box of the map is a slip of the hand: the image then stays off the map)
+#   area    value: the key of an area in areas.tsv; the image is shown in that area
+# The note says why. An id that no record has is reported by the placement step, and is no error.
+# Lines that start with # and empty lines are skipped.
+rijksmuseum:200898494	street	https://adamlink.nl/geo/street/nieuwendijk/3198	Print of 1729 of the chapel and hospital of Our Lady. The record itself says "(Nieuwendijk)"; the position of its link lies at the Oosterpark, among streets that the street list dates from 1876 on.
+rijksmuseum:200917813	street	https://adamlink.nl/geo/street/dam/880	Photo report of 1916 on the opening of the society Industria. The record names the Dam first; its link to the Concertgebouw put it there.
+rijksmuseum:200900423	off		Article of 1914 on the Red Cross. The record names the Oostenburgermiddenstraat and the Buitengasthuis, 3.8 km apart, and its subject line a third place (Prinsengracht); its text does not say which one the pictures show.
+saa:010001000527	street	https://adamlink.nl/geo/street/klooster/2408	Drawing of 1792, "Een poortje aan het Klooster bij de Kalverstraat". The street list has two entries Klooster 1.6 km apart and dates the one by the Kalverstraat 1958-1997, so the rule of the years (decision F6) took the drawing to the Klooster in the Jordaan. The title says which one it is.
+saa:005220900463	off		Building drawing of 1864, "Klooster 1". The record links the Klooster by the Kalverstraat, the years of the street list point to the Klooster in the Jordaan, 1.6 km away, and nothing in the record or the address tables says which of the two it is.
+saa:005220900464	off		Building drawing of 1864, "Klooster 1", the second sheet of saa:005220900463: the same doubt between the two entries Klooster.
+saa:010062001165	street	https://adamlink.nl/geo/street/august-allebeplein-apollolaan/8198	Drawing of 1959, "August Allebéplein". The record links the square of 1960 in Slotervaart; its description names the Willem Witsenstraat and the Breitnerstraat, which lie at the square of 1919-1958 at the Apollolaan. The year falls between the years of the two entries, 2.5 km apart.
+rijksmuseum:200103581	street	https://adamlink.nl/geo/street/museumplein/3070	Photo of 1992-2002, "Werkzaamheden op het Museumplein te Amsterdam". Its only link is the museum that keeps it, so the rule for the place where an object is kept (decision F2) took it off the map; the title names the square it shows.
+saa:010122041660	street	https://adamlink.nl/geo/street/breitnerstraat/606	Photo of 1959, "Breitnerstraat", with the August Allebéplein at the Apollolaan behind it. The record also links the square of 1960 in Slotervaart, 2.5 km away, which the photo does not show.
+rijksmuseum:200874744	street	https://adamlink.nl/geo/street/linnaeusstraat/2715	Drawing of 1805, "Gezicht op de Oeterwalerweg gezien naar Zeeburg". It was made on that road, today the Linnaeusstraat, which the record names; its link is Zeeburg, the place it looks towards, 2.2 km on.
+saa:010122044545	area	name:Oranjesluizen	Photo of 1995, "Oranjesluizen", of the new third lock. The record names the locks and Zeeburg, 1.6 km apart, and the rules do not choose between two areas that far apart; the title does.
+adamnet-am:105983	off		Print of 1836 of the French Pyrenees, "Barrèges.". Its link is the street Pyreneeen in Amsterdam, a street since 1993; the print shows no place in Amsterdam.
+adamnet-am:105984	off		Print of 1836 of the French Pyrenees, "Vue générale de Bagnères de Bigorre". Its link is the street Pyreneeen in Amsterdam, a street since 1993; the print shows no place in Amsterdam.
+adamnet-am:105986	off		Print of 1836 of the French Pyrenees, "Campan". Its link is the street Pyreneeen in Amsterdam, a street since 1993; the print shows no place in Amsterdam.
+adamnet-am:105987	off		Print of 1836 of the French Pyrenees, "Etablissement Thermal de Barèges". Its link is the street Pyreneeen in Amsterdam, a street since 1993; the print shows no place in Amsterdam.
+adamnet-am:105988	off		Print of 1836 of the French Pyrenees, "Vue des Thermes, a Bagnères Bigorre". Its link is the street Pyreneeen in Amsterdam, a street since 1993; the print shows no place in Amsterdam.
+adamnet-am:105989	off		Print of 1836 of the French Pyrenees, "Cabanes de Tremes-Aigues et pic du midi de Bigorre, Tourmalet, Hautes Pyrénées.". Its link is the street Pyreneeen in Amsterdam, a street since 1993; the print shows no place in Amsterdam.
+adamnet-am:105991	off		Print of 1836 of the French Pyrenees, "Bains salut, a Bagnères Bigorre.". Its link is the street Pyreneeen in Amsterdam, a street since 1993; the print shows no place in Amsterdam.
+adamnet-iisg:1111704	off		Poster of 1966, "Utopia.", for an exhibition in a gallery. Its link is the street Utopia, which only has the word of the title; its text gives no address.
+adamnet-iisg:1111708	off		Poster of 1966, "Utopia.", for an exhibition in a gallery. Its link is the street Utopia, which only has the word of the title; its text gives no address.
+adamnet-iisg:1111714	off		Poster of 1966, "Utopia.", for an exhibition in a gallery. Its link is the street Utopia, which only has the word of the title; its text gives no address.
+adamnet-iisg:1111719	off		Poster of 1966, "Utopia.", for an exhibition in a gallery. Its link is the street Utopia, which only has the word of the title; its text gives no address.
+adamnet-iisg:1111723	off		Poster of 1966, "Utopia.", for an exhibition in a gallery. Its link is the street Utopia, which only has the word of the title; its text gives no address.
+adamnet-iisg:1304350	off		Poster of 1975, "Utopia.", for a concert "in de Melkweg". Its links are the street Utopia and the street Melkweg in Noord; the text means the concert hall of that name, and gives no address.
+adamnet-iisg:1028521	off		Photo of 1999, "Portrait Jaap Kloosterman", the director of the institute "op zijn kamer". Its links are the two streets Klooster, for the first part of his name; the text gives no address.
+adamnet-iisg:1028525	off		Photo of 1999, "Portrait Jaap Kloosterman", the director of the institute "achter zijn bureau". Its links are the two streets Klooster, for the first part of his name; the text gives no address.

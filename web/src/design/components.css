@@ -1,0 +1,649 @@
+/*
+ * The look of the shared components (src/components/). One rule runs through all of them:
+ * what you touch is round, what you look at is square.
+ */
+
+/* ---- Button ------------------------------------------------------------------------------ */
+
+.button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--touch);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-touch);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--text-md);
+  line-height: var(--lh-sm);
+  font-weight: var(--weight-label);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color var(--dur-quick) var(--ease),
+    border-color var(--dur-quick) var(--ease),
+    color var(--dur-quick) var(--ease);
+}
+
+.button:hover {
+  border-color: var(--ink);
+  background: var(--white);
+}
+
+.button:active {
+  background: var(--wash-2);
+}
+
+.button[data-size='lg'] {
+  min-height: 3.5rem;
+  padding: 0 var(--space-5);
+  font-size: var(--text-lg);
+  line-height: var(--lh-md);
+}
+
+.button[data-block] {
+  display: flex;
+  width: 100%;
+}
+
+/* The red one: the step towards a print, and nothing else. */
+.button[data-variant='primary'] {
+  border-color: var(--red);
+  background: var(--red);
+  color: var(--on-red);
+}
+
+.button[data-variant='primary']:hover,
+.button[data-variant='primary']:active {
+  border-color: var(--red-deep);
+  background: var(--red-deep);
+}
+
+.button[data-variant='quiet'] {
+  border-color: transparent;
+  background: none;
+  padding: 0 var(--space-3);
+}
+
+.button[data-variant='quiet']:hover {
+  border-color: transparent;
+  background: var(--wash);
+}
+
+.button[data-variant='quiet']:active {
+  background: var(--wash-2);
+}
+
+.button:disabled,
+.button[aria-disabled='true'] {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+/* Busy: the words stay, a thin line runs along the bottom edge. */
+.button[aria-busy='true'] {
+  opacity: 1;
+  overflow: hidden;
+  cursor: progress;
+}
+
+.button[aria-busy='true']::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 40%;
+  height: 3px;
+  background: currentColor;
+  animation: button-busy 1.1s var(--ease) infinite;
+}
+
+@keyframes button-busy {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button[aria-busy='true']::after {
+    width: 100%;
+    animation: none;
+    opacity: 0.5;
+  }
+}
+
+/* ---- IconButton --------------------------------------------------------------------------- */
+
+.icon-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--touch);
+  height: var(--touch);
+  border-radius: var(--r-pill);
+  color: var(--ink);
+  transition:
+    background-color var(--dur-quick) var(--ease),
+    color var(--dur-quick) var(--ease);
+}
+
+.icon-button:hover {
+  background: var(--wash);
+}
+
+.icon-button:active {
+  background: var(--wash-2);
+}
+
+.icon-button[data-variant='float'] {
+  background: var(--paper);
+  box-shadow: var(--shadow-float);
+}
+
+.icon-button[data-variant='float']:hover {
+  background: var(--white);
+}
+
+.icon-button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* Small: the drawing is 36 px, the part that takes a finger is still 44. */
+.icon-button[data-size='sm'] {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+.icon-button[data-size='sm']::after {
+  content: '';
+  position: absolute;
+  inset: -0.25rem;
+}
+
+.icon-button:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+/* ---- Badge -------------------------------------------------------------------------------- */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: var(--text-xs);
+  line-height: var(--lh-xs);
+  font-weight: var(--weight-strong);
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+/* The little frame is red; the words stay ink so they read at any size. */
+.badge[data-kind='sale'] .icon {
+  color: var(--red);
+  stroke-width: 2;
+}
+
+.badge[data-kind='quiet'] {
+  padding: 0.0625rem var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  font-weight: var(--weight-text);
+  color: var(--ink-2);
+}
+
+/* ---- Banner ------------------------------------------------------------------------------- */
+
+.banner {
+  flex: none;
+  margin: 0;
+  padding: 0.3125rem var(--edge);
+  border-bottom: 1px solid var(--line);
+  background: var(--wash);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  line-height: var(--lh-xs);
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* ---- Chip --------------------------------------------------------------------------------- */
+
+.chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  flex: none;
+  min-height: 2.25rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-pill);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  line-height: var(--lh-sm);
+  font-weight: var(--weight-label);
+  white-space: nowrap;
+  transition:
+    background-color var(--dur) var(--ease),
+    border-color var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+
+/* The pill is 36 px high; the part that takes a finger is 44. */
+.chip::after {
+  content: '';
+  position: absolute;
+  inset: -0.3125rem 0;
+}
+
+.chip:hover {
+  border-color: var(--ink);
+}
+
+.chip:active {
+  background: var(--wash-2);
+}
+
+.chip[data-on] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.chip:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+/* A row of chips that scrolls sideways when it does not fit (the period buttons on a phone). */
+.chip-row {
+  display: flex;
+  gap: var(--space-2);
+  padding: 0.3125rem 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.chip-row::-webkit-scrollbar {
+  display: none;
+}
+
+/* ---- Skeleton ----------------------------------------------------------------------------- */
+
+.skeleton {
+  display: block;
+  background: var(--wash-2);
+  animation: skeleton-wait 1.8s ease-in-out infinite;
+}
+
+.skeleton[data-shape='line'] {
+  height: 0.75rem;
+  margin: 0.375rem 0;
+  border-radius: 1px;
+}
+
+.skeleton[data-shape='picture'] {
+  width: 100%;
+}
+
+.skeleton-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.skeleton-card .skeleton[data-shape='picture'] {
+  margin-bottom: var(--space-2);
+}
+
+@keyframes skeleton-wait {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
+
+/* ---- Notice ------------------------------------------------------------------------------- */
+
+.notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  min-height: var(--touch);
+  padding: var(--space-2) var(--space-3);
+  border-left: 2px solid var(--line-strong);
+  background: var(--wash);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--lh-sm);
+}
+
+.notice-text {
+  flex: 1 1 12rem;
+}
+
+.notice-action {
+  flex: none;
+  min-height: 1.75rem;
+  color: var(--ink);
+  font-weight: var(--weight-label);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+  position: relative;
+}
+
+.notice-action::after {
+  content: '';
+  position: absolute;
+  inset: -0.5rem -0.25rem;
+}
+
+/* ---- Card --------------------------------------------------------------------------------- */
+
+.card {
+  display: block;
+  min-width: 0;
+}
+
+.card-link {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+}
+
+.card-frame {
+  display: block;
+}
+
+.card-picture {
+  position: relative;
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  background: var(--wash);
+}
+
+.card-picture img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.card-missing {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  line-height: var(--lh-xs);
+  text-align: center;
+}
+
+.card-caption {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.card-caption .badge {
+  margin-bottom: 0.25rem;
+}
+
+.card-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  line-height: var(--lh-sm);
+  font-weight: var(--weight-label);
+  text-decoration: underline transparent;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+  transition: text-decoration-color var(--dur-quick) var(--ease);
+}
+
+.card-meta {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--lh-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.card-where {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  line-height: var(--lh-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+a.card-link:hover .card-title,
+button.card-link:hover .card-title,
+.card[data-active] .card-title {
+  text-decoration-color: currentColor;
+}
+
+/* For sale: the picture in a white mat with a cut edge, in a thin dark frame that throws its
+   shadow on the wall. The room on the right and below is where the shadow falls. */
+.card[data-for-sale='true'] .card-frame {
+  margin: 0 0.375rem 0.5rem 0;
+  padding: var(--mat);
+  border: var(--frame);
+  background: var(--mat-color);
+  box-shadow: var(--shadow-frame);
+  transition: box-shadow var(--dur) var(--ease);
+}
+
+.card[data-for-sale='true'] .card-picture::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow: var(--mat-bevel);
+  pointer-events: none;
+}
+
+/* The card the map points at: a line around the picture. */
+.card[data-active] .card-picture {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.card[data-active][data-for-sale='true'] .card-picture {
+  outline: none;
+}
+
+.card[data-active][data-for-sale='true'] .card-frame {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.card-link:focus-visible {
+  outline-offset: 5px;
+}
+
+/* ---- Sheet -------------------------------------------------------------------------------- */
+
+/* The element a sheet sits in: the rests are shares of its height. It cuts off the part of the
+   sheet that hangs below its edge, and must not be a box that can scroll: a browser scrolls
+   such a box to show whatever gets the focus, which would push the map and the search field
+   away. `clip` cuts without scrolling; the line before it is for a browser that does not know it. */
+.sheet-host {
+  position: relative;
+  container-type: size;
+  overflow: hidden;
+  overflow: clip;
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+}
+
+.sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* On a phone: over the map, from the bottom. It is as high as the room minus the search field,
+   and is moved down so that only the part of its rest shows. */
+.sheet[data-mode='phone'] {
+  position: absolute;
+  z-index: var(--z-sheet);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(100cqh - var(--search-room));
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+  box-shadow: var(--shadow-sheet);
+  transition: transform var(--dur-sheet) var(--ease-sheet);
+  animation: sheet-in var(--dur-sheet) var(--ease-sheet);
+  will-change: transform;
+}
+
+.sheet[data-mode='phone'][data-rest='full'] {
+  transform: translateY(0);
+}
+
+.sheet[data-mode='phone'][data-rest='half'] {
+  transform: translateY(calc(100% - 50cqh));
+}
+
+/* `--sheet-low` is the height of the grip plus a strip of the first cards; the sheet measures it. */
+.sheet[data-mode='phone'][data-rest='low'] {
+  transform: translateY(calc(100% - min(var(--sheet-low, 10rem), 46cqh)));
+}
+
+.sheet[data-dragging] {
+  transition: none;
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+.sheet-grip {
+  flex: none;
+  touch-action: pan-x;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.sheet-handle {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 1.5rem;
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+  cursor: grab;
+  touch-action: none;
+}
+
+/* A finger may land a little above the sheet and still take hold of it. */
+.sheet-handle::after {
+  content: '';
+  position: absolute;
+  inset: -1.25rem 0 0;
+}
+
+.sheet-handle-bar {
+  width: 2.5rem;
+  height: 0.25rem;
+  border-radius: var(--r-pill);
+  background: var(--line-strong);
+  transition: background-color var(--dur-quick) var(--ease);
+}
+
+.sheet-handle:hover .sheet-handle-bar,
+.sheet[data-dragging] .sheet-handle-bar {
+  background: var(--ink);
+}
+
+.sheet[data-mode='phone'] .sheet-head {
+  padding: 0 var(--space-4) var(--space-3);
+}
+
+.sheet[data-mode='phone'] .sheet-body {
+  padding: var(--space-1) var(--space-4) calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
+}
+
+/* Low: the list does not scroll; the cards that peek out move the sheet. */
+.sheet[data-mode='phone'][data-rest='low'] .sheet-body {
+  overflow: hidden;
+  touch-action: none;
+}
+
+/* Half: the lower half of the sheet is below the edge of the room, so the list gets that much
+   room after its last card and can be scrolled to its end. The list is also told that this
+   part of it does not show, so a card that gets the focus is scrolled to above it. */
+.sheet[data-mode='phone'][data-rest='half'] .sheet-body {
+  padding-bottom: calc(50cqh - var(--search-room) + var(--space-5));
+  scroll-padding-bottom: calc(50cqh - var(--search-room) + var(--space-3));
+}
+
+/* On a desktop: a panel in the column beside the map, as high as its list needs and no higher
+   than the column. */
+.sheet[data-mode='desktop'] {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow-float);
+  animation: panel-in var(--dur) var(--ease);
+}
+
+.sheet[data-mode='desktop'] .sheet-head {
+  flex: none;
+  padding: var(--space-4) var(--space-5) var(--space-3);
+}
+
+.sheet[data-mode='desktop'] .sheet-body {
+  padding: var(--space-2) var(--space-5) var(--space-6);
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+  }
+}

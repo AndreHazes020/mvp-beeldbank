@@ -1,0 +1,31 @@
+<https://data.adamlink.nl/saa/monuments/graphs/default> {
+<http://beeldbank.amsterdam.nl/afbeelding/BMAB00001000001_001> <http://purl.org/dc/elements/1.1/description> "" .
+<http://beeldbank.amsterdam.nl/afbeelding/BMAB00001000001_001> <http://purl.org/dc/elements/1.1/identifier> "BMAB00001000001_001" .
+<http://beeldbank.amsterdam.nl/afbeelding/BMAB00001000001_001> <http://purl.org/dc/elements/1.1/rights> "Stadsarchief Amsterdam" .
+<http://beeldbank.amsterdam.nl/afbeelding/BMAB00001000001_001> <http://purl.org/dc/elements/1.1/source> "http://archief.amsterdam/archief/30931/1" .
+<http://beeldbank.amsterdam.nl/afbeelding/BMAB00001000001_001> <http://purl.org/dc/elements/1.1/title> "Groothandel 'de IJzerstaven', Grote Bickersstraat 15-21" .
+<http://beeldbank.amsterdam.nl/afbeelding/BMAB00001000001_001> <http://purl.org/dc/elements/1.1/type> <http://vocab.getty.edu/aat/300046300> .
+<http://beeldbank.amsterdam.nl/afbeelding/BMAB00001000001_001> <http://purl.org/dc/terms/provenance> "Collectie Bureau Monumentenzorg: negatiefvellen" .
+<http://beeldbank.amsterdam.nl/afbeelding/BMAB00001000001_001> <http://purl.org/dc/terms/spatial> <https://adamlink.nl/geo/street/grote-bickersstraat/1590> .
+<http://beeldbank.amsterdam.nl/afbeelding/BMAB00001000001_001> <http://rdfs.org/ns/void#inDataset> <https://data.adamlink.nl/saa/beeldbank/> .
+<http://beeldbank.amsterdam.nl/afbeelding/BMAB00001000001_001> <http://semanticweb.cs.vu.nl/2009/11/sem/hasBeginTimeStamp> "1900-01-01"^^<http://www.w3.org/2001/XMLSchema#date> .
+<http://beeldbank.amsterdam.nl/afbeelding/BMAB00001000001_001> <http://semanticweb.cs.vu.nl/2009/11/sem/hasEndTimeStamp> "1995-12-31"^^<http://www.w3.org/2001/XMLSchema#date> .
+<http://beeldbank.amsterdam.nl/afbeelding/BMAB00001000001_001> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.europeana.eu/schemas/edm/ProvidedCHO> .
+<http://beeldbank.amsterdam.nl/afbeelding/BMAB00001000001_001> <http://xmlns.com/foaf/0.1/depiction> <http://images.memorix.nl/ams/thumb/640x480/59781ff1-4592-c7e0-12ff-12f48cf7854f.jpg> .
+<http://beeldbank.amsterdam.nl/afbeelding/BMAB00011000102_006> <http://purl.org/dc/elements/1.1/description> "" .
+<http://beeldbank.amsterdam.nl/afbeelding/BMAB00011000102_006> <http://purl.org/dc/elements/1.1/identifier> "BMAB00011000102_006" .
+<http://beeldbank.amsterdam.nl/afbeelding/BMAB00011000102_006> <http://purl.org/dc/elements/1.1/rights> "Stadsarchief Amsterdam" .
+<http://beeldbank.amsterdam.nl/afbeelding/BMAB00011000102_006> <http://purl.org/dc/elements/1.1/source> "http://archief.amsterdam/archief/30931/11A" .
+<http://beeldbank.amsterdam.nl/afbeelding/BMAB00011000102_006> <http://purl.org/dc/elements/1.1/title> "Nieuwmarkt 4, Waag, poort en deels blootgelegde fundering. Op de achtergrond Nieuwmarkt 6-8 (v.r.n.l)" .
+<http://beeldbank.amsterdam.nl/afbeelding/BMAB00011000102_006> <http://purl.org/dc/elements/1.1/type> <http://vocab.getty.edu/aat/300046300> .
+<http://beeldbank.amsterdam.nl/afbeelding/BMAB00011000102_006> <http://purl.org/dc/terms/provenance> "Collectie Bureau Monumentenzorg: negatiefvellen" .
+<http://beeldbank.amsterdam.nl/afbeelding/BMAB00011000102_006> <http://purl.org/dc/terms/spatial> <https://adamlink.nl/geo/building/sint-antoniespoort/36> .
+<http://beeldbank.amsterdam.nl/afbeelding/BMAB00011000102_006> <http://purl.org/dc/terms/spatial> <https://adamlink.nl/geo/street/nieuwmarkt/3209> .
+<http://beeldbank.amsterdam.nl/afbeelding/BMAB00011000102_006> <http://rdfs.org/ns/void#inDataset> <https://data.adamlink.nl/saa/beeldbank/> .
+<http://beeldbank.amsterdam.nl/afbeelding/BMAB00011000102_006> <http://semanticweb.cs.vu.nl/2009/11/sem/hasBeginTimeStamp> "1900-01-01"^^<http://www.w3.org/2001/XMLSchema#date> .
+<http://beeldbank.amsterdam.nl/afbeelding/BMAB00011000102_006> <http://semanticweb.cs.vu.nl/2009/11/sem/hasBeginTimeStamp> "1993-01-01"^^<http://www.w3.org/2001/XMLSchema#date> .
+<http://beeldbank.amsterdam.nl/afbeelding/BMAB00011000102_006> <http://semanticweb.cs.vu.nl/2009/11/sem/hasEndTimeStamp> "1993-12-31"^^<http://www.w3.org/2001/XMLSchema#date> .
+<http://beeldbank.amsterdam.nl/afbeelding/BMAB00011000102_006> <http://semanticweb.cs.vu.nl/2009/11/sem/hasEndTimeStamp> "1995-12-31"^^<http://www.w3.org/2001/XMLSchema#date> .
+<http://beeldbank.amsterdam.nl/afbeelding/BMAB00011000102_006> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.europeana.eu/schemas/edm/ProvidedCHO> .
+<http://beeldbank.amsterdam.nl/afbeelding/BMAB00011000102_006> <http://xmlns.com/foaf/0.1/depiction> <http://images.memorix.nl/ams/thumb/640x480/8de7b0e1-8a64-b5bc-b843-9a88b2d375bf.jpg> .
+}

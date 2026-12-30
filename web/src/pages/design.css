@@ -1,0 +1,344 @@
+/* The layout of the `/_design` page itself. Nothing here is for the app. */
+
+.d-page {
+  min-height: 100%;
+  padding-bottom: var(--space-8);
+  background: var(--paper);
+}
+
+/* The app does not scroll as a whole; this page does. */
+html:has(.d-page),
+html:has(.d-page) body {
+  height: auto;
+}
+
+html:has(.d-page) #root {
+  height: auto;
+}
+
+.d-header,
+.d-section {
+  width: min(100%, 76rem);
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-4) 0;
+}
+
+.d-header {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-7);
+}
+
+.d-section {
+  display: grid;
+  gap: var(--space-4);
+  padding-top: var(--space-7);
+}
+
+.d-section > h2 {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--ink);
+}
+
+.d-note {
+  max-width: 44rem;
+  color: var(--ink-2);
+}
+
+.d-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-5) var(--space-6);
+}
+
+.d-column {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 40rem;
+}
+
+.d-state {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.d-state[data-wide] {
+  width: 100%;
+}
+
+.d-state-sample {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.d-state[data-wide] > .d-state-sample {
+  align-items: stretch;
+}
+
+.d-state > figcaption,
+.d-type-name {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  line-height: var(--lh-xs);
+}
+
+.d-page code {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+}
+
+/* Colour */
+
+.d-swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+  gap: var(--space-5) var(--space-4);
+}
+
+.d-swatch {
+  display: grid;
+  gap: 0.125rem;
+  font-size: var(--text-sm);
+  line-height: var(--lh-sm);
+}
+
+.d-swatch-colour {
+  height: 4.5rem;
+  margin-bottom: var(--space-2);
+  border: 1px solid var(--line);
+}
+
+.d-swatch-colour[data-dark] {
+  border-color: transparent;
+}
+
+.d-swatch-name {
+  font-weight: var(--weight-label);
+}
+
+.d-swatch-use {
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  line-height: var(--lh-xs);
+}
+
+/* Type */
+
+.d-type {
+  display: grid;
+  gap: var(--space-1);
+  max-width: 44rem;
+}
+
+.d-type > .d-type-name {
+  margin-bottom: var(--space-4);
+}
+
+.d-type > .app-name {
+  padding: 0;
+}
+
+/* Space, corners, shadows */
+
+.d-space {
+  display: block;
+  height: 2rem;
+  background: var(--ink);
+}
+
+.d-corner {
+  display: block;
+  width: 5rem;
+  height: 3.5rem;
+  margin: 0 var(--space-3) var(--space-3) 0;
+  border: 1px solid var(--line-strong);
+  background: var(--paper);
+}
+
+/* Icons */
+
+.d-icons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr));
+  gap: var(--space-4) var(--space-2);
+}
+
+.d-icons li {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+}
+
+/* A piece of map for the parts that float on it. */
+.d-on-map {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--map-pale);
+}
+
+.d-narrow {
+  width: min(100%, 22.5rem);
+  border: 1px dashed var(--line);
+}
+
+.d-skeleton-lines {
+  width: 12rem;
+}
+
+/* Cards */
+
+.d-card-room {
+  width: 11rem;
+}
+
+.d-card-focus .card-link {
+  outline: 2px solid var(--ink);
+  outline-offset: 5px;
+  box-shadow: 0 0 0 2px var(--paper);
+}
+
+.d-grid-room {
+  width: min(100%, 24.375rem);
+  padding: var(--space-4);
+  border: 1px dashed var(--line);
+}
+
+.d-grid-room[data-size='desktop'] {
+  width: min(100%, 26.25rem);
+  padding: var(--space-4) var(--space-5);
+}
+
+/* The frames for the sheet: a phone and a desktop window in small. */
+
+.d-frames {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+}
+
+.d-frames > .d-state {
+  flex: none;
+  max-width: 100%;
+}
+
+.d-frames > .d-state > figcaption {
+  max-width: 24rem;
+}
+
+/* The desktop frame is wider than a phone's screen: there it scrolls sideways in its own box. */
+.d-frames > .d-state[data-wide] > .d-state-sample {
+  overflow-x: auto;
+}
+
+/* 390 px wide like the phone of the browser checks, or as wide as the screen allows. */
+.d-phone {
+  display: flex;
+  flex-direction: column;
+  width: min(24.375rem, calc(100vw - 2 * var(--space-4)));
+  height: 44rem;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  background: var(--paper);
+}
+
+/* Like the app's own map area: cut off, but no box that can scroll (see `.sheet-host`). */
+.d-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  overflow: clip;
+}
+
+.d-desktop {
+  flex: none;
+  width: 70rem;
+  height: 42rem;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  --edge: 1rem;
+  --mat: 0.75rem;
+}
+
+.d-phone {
+  --edge: 0.75rem;
+  --mat: 0.625rem;
+}
+
+.d-map {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Stand-ins for what the features will build, so the frames show the whole picture. */
+
+.d-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 3rem;
+  padding: 0 var(--space-2) 0 var(--space-4);
+  background: var(--white);
+}
+
+.d-search > span {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.d-results-head {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.d-timebar {
+  display: grid;
+  gap: 0.125rem;
+  padding: var(--space-3) var(--space-4) var(--space-2);
+}
+
+[data-size='desktop'] .d-timebar {
+  padding: var(--space-4) var(--space-5) var(--space-3);
+}
+
+.d-decades {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 2.75rem;
+  margin: var(--space-2) 0 var(--space-1);
+  border-bottom: 1px solid var(--ink);
+}
+
+.d-decades > span {
+  flex: 1 1 0;
+  background: var(--wash-2);
+}
+
+/* The decades inside the period: ink, with the red line of the handle over them. */
+.d-decades > span[data-in] {
+  background: var(--ink);
+  box-shadow: 0 -3px 0 var(--red);
+}
+
+/* The map library check */
+
+.d-mapcheck {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+}
+
+.d-mapcheck-box {
+  width: min(100%, 20rem);
+  height: 12rem;
+  border: 1px solid var(--line);
+  background: var(--map-pale);
+}

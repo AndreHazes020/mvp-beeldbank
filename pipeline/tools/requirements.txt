@@ -1,0 +1,12 @@
+# Python packages for pipeline/tools/ (converting the Kadaster map tiles to web tiles).
+# They are installed into a folder of this repository that is not committed, not into the system:
+#
+#   pip install --target data/tools/pylib -r pipeline/tools/requirements.txt
+#   PYTHONPATH=data/tools/pylib python3 pipeline/tools/<script>.py
+#
+# The versions are the ones the tools were built and tested with (Python 3.13).
+rasterio==1.5.2
+pyproj==3.8.0
+mercantile==1.2.1
+Pillow==13.0.0
+numpy==2.6.0

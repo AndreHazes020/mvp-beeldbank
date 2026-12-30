@@ -1,0 +1,30 @@
+<https://data.adamlink.nl/saa/beeldbank/graphs/saa-beeldbank> {
+<http://beeldbank.amsterdam.nl/afbeelding/010122054206> <http://purl.org/dc/elements/1.1/creator> <https://adamlink.nl/person/martin-alberts/2927> .
+<http://beeldbank.amsterdam.nl/afbeelding/010122054206> <http://purl.org/dc/elements/1.1/description> "Elandsgracht 12: Galerie Rob Koudijs" .
+<http://beeldbank.amsterdam.nl/afbeelding/010122054206> <http://purl.org/dc/elements/1.1/identifier> "010122054206" .
+<http://beeldbank.amsterdam.nl/afbeelding/010122054206> <http://purl.org/dc/elements/1.1/rights> "Stadsarchief Amsterdam" .
+<http://beeldbank.amsterdam.nl/afbeelding/010122054206> <http://purl.org/dc/elements/1.1/source> "http://archief.amsterdam/archief/10122" .
+<http://beeldbank.amsterdam.nl/afbeelding/010122054206> <http://purl.org/dc/elements/1.1/title> "Elandsgracht 10 (ged.)-14 (ged.) (v.r.n.l.)" .
+<http://beeldbank.amsterdam.nl/afbeelding/010122054206> <http://purl.org/dc/elements/1.1/title> "Elandsgracht 10A-D-14 (ged.) (v.r.n.l.)" .
+<http://beeldbank.amsterdam.nl/afbeelding/010122054206> <http://purl.org/dc/elements/1.1/type> <http://vocab.getty.edu/aat/300046300> .
+<http://beeldbank.amsterdam.nl/afbeelding/010122054206> <http://purl.org/dc/terms/provenance> "Collectie Stadsarchief Amsterdam: foto's eigen fotodienst" .
+<http://beeldbank.amsterdam.nl/afbeelding/010122054206> <http://purl.org/dc/terms/spatial> <https://adamlink.nl/geo/street/elandsgracht/1231> .
+<http://beeldbank.amsterdam.nl/afbeelding/010122054206> <http://rdfs.org/ns/void#inDataset> <https://data.adamlink.nl/saa/beeldbank/> .
+<http://beeldbank.amsterdam.nl/afbeelding/010122054206> <http://semanticweb.cs.vu.nl/2009/11/sem/hasBeginTimeStamp> "2007-04-19"^^<http://www.w3.org/2001/XMLSchema#date> .
+<http://beeldbank.amsterdam.nl/afbeelding/010122054206> <http://semanticweb.cs.vu.nl/2009/11/sem/hasEndTimeStamp> "2007-04-19"^^<http://www.w3.org/2001/XMLSchema#date> .
+<http://beeldbank.amsterdam.nl/afbeelding/010122054206> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.europeana.eu/schemas/edm/ProvidedCHO> .
+<http://beeldbank.amsterdam.nl/afbeelding/010122054217> <http://purl.org/dc/elements/1.1/creator> <https://adamlink.nl/person/martin-alberts/2927> .
+<http://beeldbank.amsterdam.nl/afbeelding/010122054217> <http://purl.org/dc/elements/1.1/description> "" .
+<http://beeldbank.amsterdam.nl/afbeelding/010122054217> <http://purl.org/dc/elements/1.1/identifier> "010122054217" .
+<http://beeldbank.amsterdam.nl/afbeelding/010122054217> <http://purl.org/dc/elements/1.1/rights> "Stadsarchief Amsterdam" .
+<http://beeldbank.amsterdam.nl/afbeelding/010122054217> <http://purl.org/dc/elements/1.1/source> "http://archief.amsterdam/archief/10122" .
+<http://beeldbank.amsterdam.nl/afbeelding/010122054217> <http://purl.org/dc/elements/1.1/title> "Palmgracht 12 (ged.)-16 (v.r.n.l.)" .
+<http://beeldbank.amsterdam.nl/afbeelding/010122054217> <http://purl.org/dc/elements/1.1/title> "Palmgracht 12-16 (v.r.n.l.)" .
+<http://beeldbank.amsterdam.nl/afbeelding/010122054217> <http://purl.org/dc/elements/1.1/type> <http://vocab.getty.edu/aat/300046300> .
+<http://beeldbank.amsterdam.nl/afbeelding/010122054217> <http://purl.org/dc/terms/provenance> "Collectie Stadsarchief Amsterdam: foto's eigen fotodienst" .
+<http://beeldbank.amsterdam.nl/afbeelding/010122054217> <http://purl.org/dc/terms/spatial> <https://adamlink.nl/geo/street/palmgracht/3452> .
+<http://beeldbank.amsterdam.nl/afbeelding/010122054217> <http://rdfs.org/ns/void#inDataset> <https://data.adamlink.nl/saa/beeldbank/> .
+<http://beeldbank.amsterdam.nl/afbeelding/010122054217> <http://semanticweb.cs.vu.nl/2009/11/sem/hasBeginTimeStamp> "2007-04-24"^^<http://www.w3.org/2001/XMLSchema#date> .
+<http://beeldbank.amsterdam.nl/afbeelding/010122054217> <http://semanticweb.cs.vu.nl/2009/11/sem/hasEndTimeStamp> "2007-04-24"^^<http://www.w3.org/2001/XMLSchema#date> .
+<http://beeldbank.amsterdam.nl/afbeelding/010122054217> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.europeana.eu/schemas/edm/ProvidedCHO> .
+}

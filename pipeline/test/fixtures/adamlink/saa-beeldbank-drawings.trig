@@ -1,0 +1,29 @@
+<https://data.adamlink.nl/saa/beeldbank/graphs/saa-beeldbank> {
+<http://beeldbank.amsterdam.nl/afbeelding/000000091001> <http://purl.org/dc/elements/1.1/creator> "A. Kuipers" .
+<http://beeldbank.amsterdam.nl/afbeelding/000000091001> <http://purl.org/dc/elements/1.1/description> "" .
+<http://beeldbank.amsterdam.nl/afbeelding/000000091001> <http://purl.org/dc/elements/1.1/identifier> "000000091001" .
+<http://beeldbank.amsterdam.nl/afbeelding/000000091001> <http://purl.org/dc/elements/1.1/rights> "Stadsarchief Amsterdam" .
+<http://beeldbank.amsterdam.nl/afbeelding/000000091001> <http://purl.org/dc/elements/1.1/source> "http://archief.amsterdam/archief/30177" .
+<http://beeldbank.amsterdam.nl/afbeelding/000000091001> <http://purl.org/dc/elements/1.1/title> "Keizersgracht 467" .
+<http://beeldbank.amsterdam.nl/afbeelding/000000091001> <http://purl.org/dc/elements/1.1/type> <http://vocab.getty.edu/aat/300034787> .
+<http://beeldbank.amsterdam.nl/afbeelding/000000091001> <http://purl.org/dc/terms/provenance> "Archief van het Bureau Monumentenzorg: bouwtekeningen" .
+<http://beeldbank.amsterdam.nl/afbeelding/000000091001> <http://purl.org/dc/terms/spatial> <https://adamlink.nl/geo/street/keizersgracht/2337> .
+<http://beeldbank.amsterdam.nl/afbeelding/000000091001> <http://rdfs.org/ns/void#inDataset> <https://data.adamlink.nl/saa/beeldbank/> .
+<http://beeldbank.amsterdam.nl/afbeelding/000000091001> <http://semanticweb.cs.vu.nl/2009/11/sem/hasBeginTimeStamp> "1995-04-27"^^<http://www.w3.org/2001/XMLSchema#date> .
+<http://beeldbank.amsterdam.nl/afbeelding/000000091001> <http://semanticweb.cs.vu.nl/2009/11/sem/hasEndTimeStamp> "1995-04-27"^^<http://www.w3.org/2001/XMLSchema#date> .
+<http://beeldbank.amsterdam.nl/afbeelding/000000091001> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.europeana.eu/schemas/edm/ProvidedCHO> .
+<http://beeldbank.amsterdam.nl/afbeelding/000000091529> <http://purl.org/dc/elements/1.1/creator> "Anoniem" .
+<http://beeldbank.amsterdam.nl/afbeelding/000000091529> <http://purl.org/dc/elements/1.1/creator> "Onbekend" .
+<http://beeldbank.amsterdam.nl/afbeelding/000000091529> <http://purl.org/dc/elements/1.1/description> "" .
+<http://beeldbank.amsterdam.nl/afbeelding/000000091529> <http://purl.org/dc/elements/1.1/identifier> "000000091529" .
+<http://beeldbank.amsterdam.nl/afbeelding/000000091529> <http://purl.org/dc/elements/1.1/rights> "Stadsarchief Amsterdam" .
+<http://beeldbank.amsterdam.nl/afbeelding/000000091529> <http://purl.org/dc/elements/1.1/source> "http://archief.amsterdam/archief/30177" .
+<http://beeldbank.amsterdam.nl/afbeelding/000000091529> <http://purl.org/dc/elements/1.1/title> "Nieuwe Leliestraat 33" .
+<http://beeldbank.amsterdam.nl/afbeelding/000000091529> <http://purl.org/dc/elements/1.1/type> <http://vocab.getty.edu/aat/300034787> .
+<http://beeldbank.amsterdam.nl/afbeelding/000000091529> <http://purl.org/dc/terms/provenance> "Archief van het Bureau Monumentenzorg: bouwtekeningen" .
+<http://beeldbank.amsterdam.nl/afbeelding/000000091529> <http://purl.org/dc/terms/spatial> <https://adamlink.nl/geo/street/nieuwe-leliestraat/3159> .
+<http://beeldbank.amsterdam.nl/afbeelding/000000091529> <http://rdfs.org/ns/void#inDataset> <https://data.adamlink.nl/saa/beeldbank/> .
+<http://beeldbank.amsterdam.nl/afbeelding/000000091529> <http://semanticweb.cs.vu.nl/2009/11/sem/hasBeginTimeStamp> "1994-07-01"^^<http://www.w3.org/2001/XMLSchema#date> .
+<http://beeldbank.amsterdam.nl/afbeelding/000000091529> <http://semanticweb.cs.vu.nl/2009/11/sem/hasEndTimeStamp> "1994-07-31"^^<http://www.w3.org/2001/XMLSchema#date> .
+<http://beeldbank.amsterdam.nl/afbeelding/000000091529> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.europeana.eu/schemas/edm/ProvidedCHO> .
+}

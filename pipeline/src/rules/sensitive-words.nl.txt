@@ -1,0 +1,110 @@
+# Sensitive words (design rule 12). One word or phrase per line. Text after # is a note.
+#
+# Gevoelige woorden. Eén woord of woordgroep per regel; tekst na een # is een opmerking.
+# Een beeld waarvan de titel of de beschrijving een van deze woorden bevat, wordt niet als
+# ingelijste afdruk aangeboden. Het blijft wel op de kaart staan.
+# Alleen hele woorden tellen en hoofdletters maken niet uit: "ongeluk" vindt "Ongeluk op de Dam"
+# en "auto-ongeluk", maar niet "ongelukkig" en niet "verkeersongeluk". Een meervoud of een
+# samenstelling staat er daarom als eigen regel bij.
+
+razzia
+deportatie
+weggevoerd
+executie
+fusillade
+arrestatie
+slachtoffer
+dodelijk
+ongeluk
+ongeval
+koloniale tentoonstelling
+
+# Meervouden, vervoegingen en samenstellingen van de woorden hierboven, zoals ze in de titels en
+# beschrijvingen van het archief voorkomen. "ongelukkig" hoort er niet bij.
+
+deportaties
+jodendeportaties
+gedeporteerd
+gedeporteerde
+gedeporteerden
+weggevoerde
+weggevoerden
+executies
+executieplaats
+executieterrein
+fusillades
+fusilladeplaats
+fusilladeplaatsen
+gefusilleerd
+gefusilleerde
+gefusilleerden
+arrestaties
+arrestant
+arrestanten
+arresteren
+gearresteerd
+gearresteerde
+gearresteerden
+slachtoffers
+oorlogsslachtoffers
+verkeersslachtoffers
+dodelijke
+ongelukken
+verkeersongeluk
+verkeersongelukken
+tramongeluk
+treinongeluk
+busongeluk
+spoorwegongeluk
+vliegtuigongeluk
+verongelukt
+verongelukte
+verongelukken
+ongevallen
+verkeersongeval
+verkeersongevallen
+spoorwegongeval
+spoorongeval
+huisongeval
+
+# De koloniale tentoonstelling van 1883 onder de namen die de bronnen eraan geven. De regel
+# "koloniale uitvoerhandel tentoonstelling" is de onderwerpsrubriek van het Rijksmuseum.
+
+koloniale en uitvoerhandel tentoonstelling
+koloniale en uitvoerhandel-tentoonstelling
+koloniale-en uitvoerhandel tentoonstelling
+koloniale uitvoerhandel tentoonstelling
+koloniale uitvoerhandel-tentoonstelling
+koloniale en uitvoertentoonstelling
+koloniale in - en uitvoerhandeltentoonstelling
+
+# De andere naam van dezelfde tentoonstelling, "Wereldtentoonstelling", staat niet in deze lijst:
+# het woord komt ook bij andere tentoonstellingen voor. Daarvoor zijn er twee regels in de code
+# (sensitive.ts). Gevoelig is ook: een beeld waarvan de jaren 1883 bevatten en waarvan de titel
+# of de beschrijving het woord "tentoonstelling" heeft; en een beeld uit welk jaar ook waarvan de
+# tekst de tentoonstelling met haar jaar noemt ("Wereldtentoonstelling van 1883", "l'exposition
+# coloniale d'Amsterdam en 1883").
+
+# Toegevoegd na de controle van de echte uitvoer, uit voorzorg. De teamleider beslist over deze
+# lijst: een regel weghalen zet de beelden weer te koop. Terechtstellingen, moord en lijken
+# stonden te koop omdat alleen "executie" in de lijst stond; de NSB en haar leider vallen voor
+# 1940 buiten de jarenregel. Korte vormen die namen raken ("W.A.", "Jodenhoek") staan er niet bij.
+
+terechtstelling
+terechtstellingen
+terechtgesteld
+terechtgestelde
+onthoofding
+onthoofd
+brandstapel
+schavot
+guillotine
+geradbraakt
+moord
+moorden
+vermoord
+vermoorde
+moordenaar
+lijk
+nsb
+mussert

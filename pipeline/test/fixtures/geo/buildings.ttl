@@ -1,0 +1,77 @@
+@prefix hg: <http://rdf.histograph.io/> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix geo: <http://www.opengis.net/ont/geosparql#> .
+@prefix sem: <http://semanticweb.cs.vu.nl/2009/11/sem/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix schema: <https://schema.org/> .
+@prefix dc: <http://purl.org/dc/elements/1.1/> .
+
+<https://adamlink.nl/geo/building/plaats-royaal/437>
+  a hg:Building, skos:Concept ;
+  rdfs:label "'Plaats Royaal'" ;
+  skos:prefLabel "'Plaats Royaal'" ;
+  owl:sameAs <http://bag.basisregistraties.overheid.nl/bag/id/pand/0363100012182635> ;
+  geo:hasGeometry [ geo:asWKT "POLYGON((4.9014386960906 52.36367319252,4.901225285744 52.363631710164,4.9012384439055 52.363607254663,4.9013060872294 52.363620115114,4.9013257354404 52.363580829537,4.9014730933938 52.363610284793,4.9014647143626 52.363626005889,4.9014631760296 52.36362571197,4.9014386960906 52.36367319252))" ] ;
+  sem:hasEarliestBeginTimeStamp "1005"^^xsd:gYear ;
+  sem:hasLatestBeginTimeStamp "1005"^^xsd:gYear ;
+  schema:name [ rdfs:label "'Plaats Royaal'" ] .
+
+<https://adamlink.nl/geo/building/scheepvaartmuseum/343>
+  a hg:Building, skos:Concept ;
+  rdfs:label "'s Lands Zeemagazijn" ;
+  skos:prefLabel "'s Lands Zeemagazijn" ;
+  owl:sameAs <http://bag.basisregistraties.overheid.nl/bag/id/pand/0363100012170236>, <http://www.wikidata.org/entity/Q1616123> ;
+  geo:hasGeometry [ geo:asWKT "POLYGON((4.9154269142068 52.371614881041,4.9150263646049 52.372072645641,4.9141881200000 52.371800000000,4.9145900000000 52.371340000000,4.9154269142068 52.371614881041))" ] ;
+  sem:hasEarliestBeginTimeStamp "1656"^^xsd:gYear ;
+  sem:hasLatestBeginTimeStamp "1656"^^xsd:gYear ;
+  schema:name [ rdfs:label "'s Lands Zeemagazijn" ], [ rdfs:label "Admiraliteitsmagazijn" ], [ rdfs:label "Lands Zeemagazijn" ], [
+    rdfs:label "Scheepvaartmuseum" ;
+    sem:hasEarliestBeginTimeStamp "1973"^^xsd:gYear ;
+    sem:hasLatestBeginTimeStamp "1973"^^xsd:gYear
+  ], [ rdfs:label "Rijksmuseum 'Nederlands Scheepvaart Museum'" ] ;
+  skos:altLabel "Admiraliteitsmagazijn", "Lands Zeemagazijn", "Scheepvaartmuseum", "Rijksmuseum 'Nederlands Scheepvaart Museum'" .
+
+<https://adamlink.nl/geo/building/t-haasje/713>
+  a hg:Building, skos:Concept ;
+  rdfs:label "'t Haasje" ;
+  skos:prefLabel "'t Haasje" ;
+  owl:sameAs <http://verdwenengebouwen.nl/gebouw/4158> ;
+  geo:hasGeometry [ geo:asWKT "POINT(4.90658 52.415)" ] ;
+  sem:hasEarliestEndTimeStamp "1924"^^xsd:gYear ;
+  sem:hasLatestEndTimeStamp "1924"^^xsd:gYear ;
+  schema:name [ rdfs:label "'t Haasje" ] ;
+  dc:type <http://vocab.getty.edu/aat/300006273> .
+
+<https://adamlink.nl/geo/building/amstel-15/748>
+  a hg:Building, skos:Concept ;
+  rdfs:label "Amstel 15" ;
+  skos:prefLabel "Amstel 15" ;
+  owl:sameAs <http://verdwenengebouwen.nl/gebouw/5323> ;
+  geo:hasGeometry [ geo:asWKT "MULTIPOLYGON(((4.9003534789043 52.367233451949,4.900404845022 52.367211961757,4.9003392105382 52.367153880103,4.9003002103377 52.367168400524,4.9002973566645 52.36718117849,4.9003534789043 52.367233451949)))" ] ;
+  sem:hasEarliestBeginTimeStamp "1600"^^xsd:gYear ;
+  sem:hasLatestBeginTimeStamp "1900"^^xsd:gYear ;
+  sem:hasEarliestEndTimeStamp "1975"^^xsd:gYear ;
+  sem:hasLatestEndTimeStamp "1980"^^xsd:gYear ;
+  schema:name [ rdfs:label "Amstel 15" ] ;
+  dc:type <http://vocab.getty.edu/aat/300005433> .
+
+<https://adamlink.nl/geo/building/binnenpret/1211>
+  a hg:Building, skos:Concept ;
+  rdfs:label "Binnenpret" ;
+  skos:prefLabel "Binnenpret" ;
+  owl:sameAs <http://bag.basisregistraties.overheid.nl/bag/id/pand/0363100012233440> ;
+  sem:hasEarliestBeginTimeStamp "1884"^^xsd:gYear ;
+  sem:hasLatestBeginTimeStamp "1884"^^xsd:gYear ;
+  schema:name [ rdfs:label "Binnenpret" ], [ rdfs:label "OCCII" ] ;
+  skos:altLabel "OCCII" .
+
+<https://adamlink.nl/geo/building/026--legeringsgebouw/147>
+  a hg:Building, skos:Concept ;
+  rdfs:label "026 - Legeringsgebouw" ;
+  skos:prefLabel "026 - Legeringsgebouw" ;
+  owl:sameAs <http://bag.basisregistraties.overheid.nl/bag/id/pand/0363100012170240> ;
+  sem:hasEarliestBeginTimeStamp "1005"^^xsd:gYear ;
+  sem:hasLatestBeginTimeStamp "1005"^^xsd:gYear ;
+  schema:name [ rdfs:label "026 - Legeringsgebouw" ] .
