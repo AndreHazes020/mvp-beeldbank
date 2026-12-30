@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, existsSy
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { gunzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readJsonl } from '../../src/lib/files.ts';
 import { resetHostState } from '../../src/lib/http.ts';
@@ -18,6 +18,7 @@ import {
   mergePages,
   normalizeCommons,
   recordFromPage,
+  slug,
 } from '../../src/sources/commons.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -339,6 +340,94 @@ describe('recordFromPage', () => {
     expect((recordFromPage(page, 'saa') as ImageRecord).source).toBe('commons-saa');
   });
 
+  describe('a file that names the archive only in words', () => {
+    const OWN_WORK = '<span class="int-own-work" lang="nl">Eigen werk</span>';
+    const sourceOf = (em: Record<string, string>, name = 'Dam 1926.jpg', categories: string[] = []): string => (recordFromPage(filePage(1, name, { em, categories }), 'saa') as ImageRecord).source;
+
+    it('is an archive file when its source line names the archive, and can be joined by the number written there', () => {
+      // the link of this source line goes to a picture, not to a page of the archive
+      const page = filePage(85477456, 'Ajax 1926.jpg', {
+        em: {
+          Credit: '<a rel="nofollow" class="external text" href="https://images.memorix.nl/ams/thumb/250x250/269f2cd3-7746-c660-4147-349bc305972b.jpg">Beeldbank Stadsarchief Amsterdam</a> OSIM00007000678',
+          Artist: 'Onbekende fotograaf',
+          ImageDescription: 'Ajax elftal. Voor de wedstrijd tegen de Stormvogels.',
+          DateTimeOriginal: '1926-10',
+        },
+        categories: ['Group photographs of Ajax Amsterdam', 'Photographs in the Stadsarchief Amsterdam'],
+      });
+      const r = recordFromPage(page, 'saa') as ImageRecord;
+      expect(r.source).toBe('commons-saa');
+      expect(r.id).toBe('commons-saa:85477456');
+      expect(r.archiveImageNumber).toBe('OSIM00007000678');
+      expect(r.credit).toBe('Stadsarchief Amsterdam, via Wikimedia Commons');
+      // the picture address of the source line is on a host that is never called, and is not kept
+      expect(JSON.stringify(r)).not.toContain('memorix');
+      for (const url of [r.thumbUrl, r.printUrl, r.recordUrl]) expect(url).toMatch(/^https:\/\/(commons|upload)\.wikimedia\.org\//);
+    });
+
+    it('knows the ways a source line writes the name', () => {
+      expect(sourceOf({ Credit: 'Stadsarchief Amsterdam' })).toBe('commons-saa');
+      expect(sourceOf({ Credit: 'Fotocollectie: Beeldbank Stadsarchief Amsterdam' })).toBe('commons-saa');
+      expect(sourceOf({ Credit: 'Stadsarchief; Collectie Stadsarchief Amsterdam' })).toBe('commons-saa');
+      expect(sourceOf({ Credit: '<a rel="nofollow" class="external text" href="http://example.org/het-octrooi-van-1609/">Stadsarchief Amsterdam</a>' })).toBe('commons-saa');
+      // the name the archive had before, and its English name
+      expect(sourceOf({ Credit: 'Gemeentearchief Amsterdam / <cite style="font-style:normal">A. Schrijver (2004). "Local Sites". <i>RES</i>.</cite>' })).toBe('commons-saa');
+      expect(sourceOf({ Credit: 'Gemeente Archief van Amsterdam' })).toBe('commons-saa');
+      expect(sourceOf({ Credit: 'Amsterdam City Archives' })).toBe('commons-saa');
+      expect(sourceOf({ Credit: 'City Archives of Amsterdam, collection of drawings' })).toBe('commons-saa');
+    });
+
+    it('does not take another institution or another town for the archive', () => {
+      expect(sourceOf({ Credit: 'Rijksmuseum Amsterdam' })).toBe('commons-other');
+      expect(sourceOf({ Credit: 'Stadsarchief Rotterdam' })).toBe('commons-other');
+      expect(sourceOf({ Credit: 'Stadsarchief Amsterdamned' })).toBe('commons-other');
+      expect(sourceOf({ Credit: 'Universiteit van Amsterdam, Bijzondere Collecties' })).toBe('commons-other');
+      expect(sourceOf({ Credit: OWN_WORK })).toBe('commons-other');
+      expect(sourceOf({})).toBe('commons-other');
+    });
+
+    it('looks for the name in the words a reader sees, not inside the markup of the source line', () => {
+      // the title of a link, the text behind a small picture and a hidden part are not what the source line says
+      expect(sourceOf({ Credit: '<a href="https://nl.wikipedia.org/wiki/Hoofdpagina" class="extiw" title="nl:Stadsarchief Amsterdam">Wikipedia</a>' })).toBe('commons-other');
+      expect(sourceOf({ Credit: 'Web Gallery of Art: <img alt="Stadsarchief Amsterdam" src="https://example.org/icon.png" width="20" height="20">' })).toBe('commons-other');
+      expect(sourceOf({ Credit: `<span style="display: none;">Stadsarchief Amsterdam</span> ${OWN_WORK}` })).toBe('commons-other');
+      // a tag in the middle of the name does not hide it
+      expect(sourceOf({ Credit: 'Beeldbank <b>Stadsarchief</b> Amsterdam' })).toBe('commons-saa');
+    });
+
+    it('is an archive file when its description gives the archive as the holder of the picture', () => {
+      const elsewhere = '<a rel="nofollow" class="external free" href="http://example.org/portret/c0687d20">http://example.org/portret/c0687d20</a>';
+      expect(sourceOf({ Credit: elsewhere, ImageDescription: 'Administratie Merkelbach: Polak<br>\nJaartal(len): 1917<br>\nBestandsnaam: 010164018975<br>\nInstelling: Stadsarchief Amsterdam' })).toBe('commons-saa');
+      expect(sourceOf({ Credit: elsewhere, ImageDescription: 'Jan Rodenpoortstoren, aanzicht, plattegrond. Tekening. 875 × 620 mm. Amsterdam, Stadsarchief Amsterdam, collectie bouwtekeningen (afbeeldingsbestand 010056918291).' })).toBe('commons-saa');
+      expect(sourceOf({ Credit: elsewhere, ImageDescription: 'Jan Rodenpoortstoren en militaire stallingen. Tekening. 800 × 560 mm. Amsterdam, Stadsarchief Amsterdam (010056918288).' })).toBe('commons-saa');
+      expect(sourceOf({ Credit: 'Website NEHA', ImageDescription: 'Interieur Economisch-Historische Bibliotheek, ca. 1934 (foto Collectie Stadsarchief Amsterdam)' })).toBe('commons-saa');
+      expect(sourceOf({ Credit: elsewhere, ImageDescription: 'Gezicht op de Dam.<br>\nBron: Stadsarchief Amsterdam' })).toBe('commons-saa');
+    });
+
+    it('is not an archive file when the archive is what the picture shows or where a work went later', () => {
+      // a photo of the building, by the uploader
+      expect(sourceOf({ Credit: OWN_WORK, ImageDescription: 'Stadsarchief Amsterdam' }, 'Stadsarchief Amsterdam.jpg', ['Stadsarchief Amsterdam'])).toBe('commons-other');
+      expect(sourceOf({ Credit: OWN_WORK, ImageDescription: 'Ingang van het Stadsarchief Amsterdam met 2 stenen sculpturen; het gebouw aan de Vijzelstraat draagt de naam De Bazel' }, '2015 Entrance of the Municipal Archive of Amsterdam city.tif', ['De Bazel', 'Stadsarchief Amsterdam'])).toBe('commons-other');
+      expect(sourceOf({ Credit: 'Flickr', ImageDescription: 'Stadsarchief Amsterdam<br>\n<a href="https://example.org/stadsarchief/" rel="nofollow">example.org/stadsarchief/</a>' })).toBe('commons-other');
+      expect(sourceOf({ Credit: 'Flickr', ImageDescription: 'Municipal Archive, Stadsarchief, Amsterdam' })).toBe('commons-other');
+      expect(sourceOf({ Credit: OWN_WORK, ImageDescription: 'Entree Schatkamer Stadsarchief.', Artist: 'BezoekerStadsarchief' }, 'Ingang Schatkamer.jpg')).toBe('commons-other');
+      // a press photo about the archive
+      expect(sourceOf({ ImageDescription: 'Collectie / Archief : Fotocollectie Anefo<br>\nReportage / Serie : Opening van het gerestaureerde Gemeentearchief te Amsterdam<br>\nBeschrijving : Burgemeester tijdens zijn toespraak<br>\nDatum : 28 november 1973' })).toBe('commons-other');
+      // in such a block the line "Instellingsnaam" names the institution the photo is about, not the holder
+      expect(sourceOf({ ImageDescription: 'Collectie / Archief : Fotocollectie Anefo<br>\nBeschrijving : Studiezaal met kaartenbakken<br>\nInstellingsnaam : Gemeentearchief Amsterdam<br>\nDatum : 27 november 1973' })).toBe('commons-other');
+      // the maker's own scan of a drawing that he gave to the archive afterwards
+      expect(sourceOf({ Credit: OWN_WORK, ImageDescription: 'Tekening in blauw krijt van de oude scheepswerf. De tekening schonk hij later aan de Beeldbank van het Stadsarchief Amsterdam.' }, '1984 drawing.jpg', ['Drawings in the Stadsarchief Amsterdam'])).toBe('commons-other');
+      expect(sourceOf({ Credit: OWN_WORK, ImageDescription: 'De originele schets heb ik later geschonken aan de openbare collectie van het Stadsarchief Amsterdam.' })).toBe('commons-other');
+      // the category of the tree alone says where the object is kept, not where the file comes from
+      expect(sourceOf({ Credit: 'Web Gallery of Art' }, 'The Bend in the Herengracht.jpg', ['Drawings in the Stadsarchief Amsterdam'])).toBe('commons-other');
+    });
+
+    it('leaves the files of the two other sets where they are', () => {
+      expect((recordFromPage(filePage(1, 'Dam.jpg', { em: { Credit: 'Stadsarchief Amsterdam' } }), 'na') as ImageRecord).source).toBe('commons-na');
+      expect((recordFromPage(filePage(1, 'Dam - Amsterdam - 20011913 - RCE.jpg', { em: { ImageDescription: 'Instelling: Stadsarchief Amsterdam' } }), 'rce') as ImageRecord).source).toBe('commons-rce');
+    });
+  });
+
   it('reads the number and the code from the page text of a newer upload', () => {
     const page = filePage(47762619, 'Echtpaar Jacob Wolf (rechts) foto 2 (max res).jpg', {
       em: {
@@ -475,6 +564,77 @@ describe('recordFromPage', () => {
     expect(none.description).toBeUndefined();
   });
 
+  describe('a date that is open to one side, and a year no photo can have', () => {
+    const BEFORE_1900 = 'voor 1900<div style="display: none;">date QS:P,+1900-00-00T00:00:00Z/7,P1326,+1900-00-00T00:00:00Z/9</div>';
+    const AFTER_1906 = 'na 1906<div style="display: none;">date QS:P,+1906-00-00T00:00:00Z/7,P1319,+1906-00-00T00:00:00Z/9</div>';
+    const PRINT = ['Prints in the Stadsarchief Amsterdam'];
+    const dated = (date: string, over: { categories?: string[]; description?: string } = {}): ImageRecord =>
+      recordFromPage(filePage(1, 'Dam.jpg', { em: { Credit: ARCHIVE_CREDIT, DateTimeOriginal: date, ...(over.description ? { ImageDescription: over.description } : {}) }, categories: over.categories }), 'saa') as ImageRecord;
+    const years = (r: ImageRecord): (number | undefined)[] => [r.yearFrom, r.yearTo];
+
+    it('reads "voor" as the 25 years up to the year and "na" as the 25 years from it', () => {
+      const before = dated(BEFORE_1900);
+      expect(years(before)).toEqual([1875, 1900]);
+      expect(before.dateText).toBe('voor 1900');
+      const after = dated(AFTER_1906);
+      expect(years(after)).toEqual([1906, 1931]);
+      expect(after.dateText).toBe('na 1906');
+      expect(years(dated('na 1885'))).toEqual([1885, 1910]);
+      expect(years(dated('voor 1905'))).toEqual([1880, 1905]);
+      expect(years(dated('voor 1652', { categories: PRINT }))).toEqual([1627, 1652]);
+      // the English wording, should the page come without the Dutch one
+      expect(years(dated('before 1900'))).toEqual([1875, 1900]);
+      expect(years(dated('after 1906'))).toEqual([1906, 1931]);
+    });
+
+    it('does not stretch a side that the text gives', () => {
+      expect(years(dated('in of na 1899 - in of voor 1907'))).toEqual([1899, 1907]);
+      expect(years(dated('na 1880 en voor 1900'))).toEqual([1880, 1900]);
+    });
+
+    it('reads the date line of the description block the same way', () => {
+      const r = dated('', { description: 'Beschrijving De Dam<br>\nDocumenttype foto<br>\nDatering voor 1900<br>\nAfbeeldingsbestand 010005000406' });
+      expect(years(r)).toEqual([1875, 1900]);
+      expect(r.dateText).toBe('voor 1900');
+    });
+
+    it('leaves every other wording as it was', () => {
+      expect(years(dated('1907'))).toEqual([1907, 1907]);
+      expect(years(dated('ca. 1910'))).toEqual([1905, 1915]);
+      expect(years(dated('tussen 1866 en 1890'))).toEqual([1866, 1890]);
+      // "voorstelling" (what the picture shows) starts with the same letters and is no "voor"
+      expect(years(dated('voorstelling: 1775', { categories: PRINT }))).toEqual([1775, 1775]);
+      expect(years(dated('voorjaar 1900'))).toEqual([1900, 1900]);
+      // a day of upload stays no date, whatever stands before it
+      expect(years(dated('voor 25 juli 2005 (originele uploaddatum)'))).toEqual([undefined, undefined]);
+    });
+
+    it('leaves a photo or postcard undated when its date holds a year before 1400, and keeps the wording', () => {
+      // "voor 1410" reaches back to 1385: fine for a print, a typing error on a photo
+      expect(years(dated('voor 1410', { categories: PRINT }))).toEqual([1385, 1410]);
+      const photo = dated('voor 1410');
+      expect(photo.kind).toBe('photo');
+      expect(years(photo)).toEqual([undefined, undefined]);
+      expect(photo.dateText).toBe('voor 1410');
+      const postcard = dated('', { description: 'Beschrijving De Dam<br>\nDocumenttype prentbriefkaart<br>\nDatering voor 1410<br>\nAfbeeldingsbestand 010005000406' });
+      expect(postcard.kind).toBe('postcard');
+      expect(years(postcard)).toEqual([undefined, undefined]);
+      expect(postcard.dateText).toBe('voor 1410');
+      expect(years(dated('ca. 1402'))).toEqual([undefined, undefined]);
+      expect(years(dated('ca. 1402', { categories: PRINT }))).toEqual([1397, 1407]);
+      // a year typed wrong: no year is guessed
+      const typo = dated('0190');
+      expect(years(typo)).toEqual([undefined, undefined]);
+      expect(typo.dateText).toBe('0190');
+      expect(years(dated('voor 190'))).toEqual([undefined, undefined]);
+      expect(years(dated('na 1250'))).toEqual([undefined, undefined]);
+      // the widest of the date field and the date line is checked, not each on its own
+      const both = dated('1905', { description: 'Beschrijving De Dam<br>\nDocumenttype foto<br>\nDatering voor 1410<br>\nAfbeeldingsbestand 010005000406' });
+      expect(years(both)).toEqual([undefined, undefined]);
+      expect(both.dateText).toBe('voor 1410');
+    });
+  });
+
   describe('text hints only for a picture of Amsterdam', () => {
     const textHints = (r: ImageRecord) => r.placeHints.filter((h) => h.type === 'text');
     const naPage = (name: string, locatie: string | null, beschrijving: string) =>
@@ -551,6 +711,113 @@ describe('recordFromPage', () => {
   });
 });
 
+describe('recordFromPage after the audit of the real output', () => {
+  const PRINT = ['Prints in the Stadsarchief Amsterdam'];
+  const block = (lines: string[]): string => ['Beschrijving De Dam', 'Documenttype tekening', ...lines, 'Afbeeldingsbestand 010005000406'].join('<br>\n');
+  const page = (date: string, o: { description?: string; artist?: string; categories?: string[]; set?: 'saa' | 'na' } = {}): ImageRecord =>
+    recordFromPage(
+      filePage(1, 'Dam.jpg', {
+        em: { Credit: ARCHIVE_CREDIT, ...(date ? { DateTimeOriginal: date } : {}), ...(o.description ? { ImageDescription: o.description } : {}), ...(o.artist ? { Artist: o.artist } : {}) },
+        categories: o.categories ?? PRINT,
+      }),
+      o.set ?? 'saa',
+    ) as ImageRecord;
+  const years = (r: ImageRecord): (number | undefined)[] => [r.yearFrom, r.yearTo];
+
+  describe('the date line and the date field', () => {
+    it('uses the date line when it gives years, so that the years follow from the wording that is kept', () => {
+      // Five drawings of one album: the field of the page says 1630, the archive's own line 1700 to 1800.
+      const album = page('1630', { description: block(['Datering 1700 t/m 1800']) });
+      expect(years(album)).toEqual([1700, 1800]);
+      expect(album.dateText).toBe('1700 t/m 1800');
+      const estimate = page('2003', { description: block(['Datering Onbekend, geschat begin jaren 1960']) });
+      expect(years(estimate)).toEqual([1960, 1960]);
+      // The wider line still wins over a narrower field, as before.
+      expect(years(page('1900', { description: block(['Datering 1900 ca. t/m 1917 ca.']) }))).toEqual([1895, 1922]);
+    });
+
+    it('uses the date field when the line gives no year, and keeps the wording the years come from', () => {
+      const r = page('1905', { description: block(['Datering onbekend']) });
+      expect(years(r)).toEqual([1905, 1905]);
+      expect(r.dateText).toBe('1905');
+      const neither = page('Datum onbekend', { description: block(['Datering onbekend']) });
+      expect(years(neither)).toEqual([undefined, undefined]);
+      expect(neither.dateText).toBe('onbekend');
+    });
+  });
+
+  describe('a date field that is the moment of the scan', () => {
+    it('is no date of the picture when it carries a clock time', () => {
+      const scan = page('2016-06-09 16:16:26');
+      expect(years(scan)).toEqual([undefined, undefined]);
+      expect(scan.dateText).toBe('2016-06-09 16:16:26');
+      expect(years(page('2016:06:09 16:16:26'))).toEqual([undefined, undefined]);
+      expect(years(page('2014-03-01T09:05:00'))).toEqual([undefined, undefined]);
+      expect(years(page('2016-06-09 16:16:26', { set: 'na' }))).toEqual([undefined, undefined]);
+    });
+
+    it('falls back to the date line', () => {
+      const r = page('2018-01-15 11:02:45', { description: block(['Datering 1939']) });
+      expect(years(r)).toEqual([1939, 1939]);
+      expect(r.dateText).toBe('1939');
+    });
+
+    it('leaves a date without a clock time alone', () => {
+      expect(years(page('1951-06-20'))).toEqual([1951, 1951]);
+      expect(years(page('1926-10'))).toEqual([1926, 1926]);
+      expect(years(page('20 maart 1897'))).toEqual([1897, 1897]);
+    });
+  });
+
+  describe('"voor 1946" and "voor 1948" in the date field', () => {
+    it('are the ground for the licence that the upload wrote there, not the date of the picture', () => {
+      for (const wording of ['voor 1948', 'voor 1946', 'Voor 1948', 'voor 1948<div style="display: none;">date QS:P,+1948-00-00T00:00:00Z/7,P1326,+1948-00-00T00:00:00Z/9</div>']) {
+        const r = page(wording);
+        expect(years(r), wording).toEqual([undefined, undefined]);
+        expect(r.dateText?.toLowerCase(), wording).toBe(wording.slice(0, 9).toLowerCase());
+      }
+    });
+
+    it('give way to the date line of the archive', () => {
+      const r = page('voor 1948', { description: block(['Datering 1890 ca.']) });
+      expect(years(r)).toEqual([1885, 1895]);
+      expect(r.dateText).toBe('1890 ca.');
+    });
+
+    it('leave every other "voor" as it was', () => {
+      expect(years(page('voor 1947'))).toEqual([1922, 1947]);
+      expect(years(page('voor 1900'))).toEqual([1875, 1900]);
+      expect(years(page('', { description: block(['Datering voor 1948']) }))).toEqual([1923, 1948]);
+    });
+  });
+
+  describe('the life years in the maker line of the description block', () => {
+    it('give the death year of the maker when the field "Artist" has none', () => {
+      const r = page('1910', { artist: 'Misset, H.M.J.', description: block(['Vervaardiger Misset, H.M.J. (Herman; 1875-1958)']) });
+      expect(r.makerDeathYear).toBe(1958);
+      expect(r.makers).toEqual(['H.M.J. Misset']);
+      const withoutArtist = page('1910', { description: block(['Vervaardiger Misset, H.M.J. (Herman; 1875-1958)']) });
+      expect(withoutArtist.makerDeathYear).toBe(1958);
+    });
+
+    it('take the latest of several makers, and of the line and the field', () => {
+      const two = page('1930', { description: block(['Vervaardiger Misset, H.M.J. (Herman; 1875-1958)', 'Swaager, N. (Nico; 1910-1983)']) });
+      expect(two.makerDeathYear).toBe(1983);
+      const both = page('1930', { artist: 'Busselman, Frans (1927-1993)', description: block(['Vervaardiger Misset, H.M.J. (Herman; 1875-1958)']) });
+      expect(both.makerDeathYear).toBe(1993);
+      const fieldLater = page('1930', { artist: 'Misset, H.M.J. (Herman; 1875-1958)', description: block(['Vervaardiger Olie, J. (Jacob; 1834-1905)']) });
+      expect(fieldLater.makerDeathYear).toBe(1958);
+    });
+
+    it('do not take the years of the person portrayed, of a firm, or years that are no life span', () => {
+      expect(page('1910', { description: block(['Vervaardiger Onbekend', 'Geportretteerde Ruijter, M. A. de (Michiel; 1607-1676)']) }).makerDeathYear).toBeUndefined();
+      expect(page('1910', { description: block(['Vervaardiger Gebr. Douwes (1805-1970)']) }).makerDeathYear).toBeUndefined();
+      expect(page('1910', { description: block(['Vervaardiger Jansen, P. (1900-1905)']) }).makerDeathYear).toBeUndefined();
+      expect(page('1910', { description: block(['Vervaardiger Jansen, P.']) }).makerDeathYear).toBeUndefined();
+    });
+  });
+});
+
 describe('mergePages', () => {
   it('joins the parts of one file that arrive in several answers', () => {
     const first = { query: { pages: [{ pageid: 1, title: 'File:A.jpg', imageinfo: [{ width: 10 }], categories: [{ ns: 14, title: 'Category:X' }] }, { pageid: 2, title: 'File:B.jpg', imageinfo: [{ width: 20 }] }] } };
@@ -614,6 +881,26 @@ const answer = (ids: number[], cont?: Record<string, string>) => ({
 
 const CATEGORY = 'Category:Maps in the Stadsarchief Amsterdam';
 
+const pagesIn = (d: string): string[] => readdirSync(d).filter((f) => /^p\d+\.json\.gz$/.test(f)).sort();
+const stateIn = (d: string): any => JSON.parse(readFileSync(join(d, 'state.json'), 'utf8'));
+const idsIn = (d: string, file: string): number[] => JSON.parse(gunzipSync(readFileSync(join(d, file))).toString('utf8')).query.pages.map((p: any) => p.pageid);
+
+/**
+ * The request of a search listing as the code wrote it into state.json before a stable order was
+ * asked for (taken from a run of that code): the same request, without the order.
+ */
+const SAVED_WITHOUT_ORDER = {
+  rceA: String.raw`{"action":"query","generator":"search","gsrsearch":"incategory:\"Images from the Rijksdienst voor het Cultureel Erfgoed\" intitle:Amsterdam prefix:File:A","gsrnamespace":"6","prop":"imageinfo|coordinates|categories","iiprop":"url|size|mime|sha1|extmetadata","iiextmetadatalanguage":"nl","coprop":"type|name|dim|globe","coprimary":"all","colimit":"500","cllimit":"500","clshow":"!hidden"}`,
+  outsideTree: String.raw`{"action":"query","generator":"search","gsrsearch":"insource:\"archief.amsterdam\" -deepcat:\"Stadsarchief Amsterdam\"","gsrnamespace":"6","prop":"imageinfo|coordinates|categories","iiprop":"url|size|mime|sha1|extmetadata","iiextmetadatalanguage":"nl","coprop":"type|name|dim|globe","coprimary":"all","colimit":"500","cllimit":"500","clshow":"!hidden"}`,
+};
+
+/** A listing folder with one saved page, the way an earlier run left it. */
+function plantListing(listingDir: string, query: string, ids: number[], cont: Record<string, string> | null): void {
+  mkdirSync(listingDir, { recursive: true });
+  writeFileSync(join(listingDir, 'p00001.json.gz'), gzipSync(JSON.stringify(answer(ids, cont ?? undefined))));
+  writeFileSync(join(listingDir, 'state.json'), JSON.stringify({ label: 'planted', query, done: cont === null, pages: 1, items: ids.length, continue: cont, updatedAt: '2026-12-30T00:00:00.000Z' }, null, 1));
+}
+
 describe('harvest of one category', () => {
   let dir: string;
   beforeEach(() => {
@@ -630,10 +917,6 @@ describe('harvest of one category', () => {
     expect(names).toHaveLength(1);
     return join(base, names[0]);
   };
-  const pagesIn = (d: string): string[] => readdirSync(d).filter((f) => /^p\d+\.json\.gz$/.test(f)).sort();
-  const stateIn = (d: string): any => JSON.parse(readFileSync(join(d, 'state.json'), 'utf8'));
-  const idsIn = (d: string, file: string): number[] => JSON.parse(gunzipSync(readFileSync(join(d, file))).toString('utf8')).query.pages.map((p: any) => p.pageid);
-
   it('asks the way the contract says, one request at a time, and saves every answer', async () => {
     const net = fakeNet([{ json: answer([1, 2], { gcmcontinue: 'file|AAA|3', continue: 'gcmcontinue||' }) }, { json: answer([3]) }]);
     const h = new CommonsHarvester({ rawDir: dir, ...net });
@@ -963,6 +1246,65 @@ describe('harvest of the archive tree', () => {
     expect(net.urls().map((u) => u.searchParams.get('gcmtitle'))).toEqual(['Category:Top', 'Category:Top', 'Category:Photos', 'Category:Photos']);
   });
 
+  describe('the files outside the tree, found by searching', () => {
+    const OUTSIDE = 'insource:"archief.amsterdam" -deepcat:"Stadsarchief Amsterdam"';
+    const oneCategory = (): string => {
+      const scout = join(dir, 'scout-tree.json');
+      writeFileSync(scout, JSON.stringify({ 'Category:Top': { depth: 0, files: 1, subcats: 0, parents: [] } }));
+      return scout;
+    };
+    /** The category has one file; the search has three pages of one file each. */
+    const searchNet = () =>
+      fakeNet((url) => {
+        const q = url.searchParams;
+        if (q.get('gcmtype') === 'file') return { json: answer([1]) };
+        if (q.get('generator') === 'search' && q.get('gsrsearch') === OUTSIDE) {
+          const offset = Number(q.get('gsroffset') ?? '0');
+          return { json: answer([10 + offset], offset < 2 ? { gsroffset: String(offset + 1), continue: 'gsroffset||' } : undefined) };
+        }
+        return { status: 400, text: `unexpected ${url.search}` };
+      });
+    const searches = (net: ReturnType<typeof fakeNet>) => net.urls().filter((u) => u.searchParams.get('generator') === 'search').map((u) => [u.searchParams.get('gsroffset'), u.searchParams.get('gsrsort')]);
+
+    it('are listed in a stable order, oldest file first, also after an interruption', async () => {
+      const scout = oneCategory();
+      const run1 = searchNet();
+      const first = await new CommonsHarvester({ rawDir: dir, ...run1, scoutTree: scout, rootCategory: 'Category:Top', maxRequests: 2 }).saa({ wikitext: false });
+      expect(first.complete).toBe(false);
+      expect(searches(run1)).toEqual([[null, 'create_timestamp_asc']]);
+
+      resetHostState();
+      const run2 = searchNet();
+      const second = await new CommonsHarvester({ rawDir: dir, ...run2, scoutTree: scout, rootCategory: 'Category:Top' }).saa({ wikitext: false });
+      expect(second.complete).toBe(true);
+      expect(searches(run2)).toEqual([
+        ['1', 'create_timestamp_asc'],
+        ['2', 'create_timestamp_asc'],
+      ]);
+      const d = join(dir, 'saa', 'search', 'outside-tree');
+      expect([...idsIn(d, 'p00001.json.gz'), ...idsIn(d, 'p00002.json.gz'), ...idsIn(d, 'p00003.json.gz')]).toEqual([10, 11, 12]);
+      expect(JSON.parse(stateIn(d).query).gsrsort).toBe('create_timestamp_asc');
+    });
+
+    it('go on in the old order when the listing was started before the stable order was asked for', async () => {
+      const scout = oneCategory();
+      const d = join(dir, 'saa', 'search', 'outside-tree');
+      plantListing(d, SAVED_WITHOUT_ORDER.outsideTree, [10], { gsroffset: '1', continue: 'gsroffset||' });
+
+      const net = searchNet();
+      const result = await new CommonsHarvester({ rawDir: dir, ...net, scoutTree: scout, rootCategory: 'Category:Top' }).saa({ wikitext: false });
+      expect(result.complete).toBe(true);
+      // from the saved token, and without the order: a new order halfway would skip and repeat files
+      expect(searches(net)).toEqual([
+        ['1', null],
+        ['2', null],
+      ]);
+      expect(pagesIn(d)).toEqual(['p00001.json.gz', 'p00002.json.gz', 'p00003.json.gz']);
+      expect([...idsIn(d, 'p00001.json.gz'), ...idsIn(d, 'p00002.json.gz'), ...idsIn(d, 'p00003.json.gz')]).toEqual([10, 11, 12]);
+      expect(stateIn(d)).toMatchObject({ done: true, pages: 3, items: 3, continue: null, query: SAVED_WITHOUT_ORDER.outsideTree });
+    });
+  });
+
   it('asks for the page text of archive files that still have no number, fifty at a time', async () => {
     const scout = join(dir, 'scout-tree.json');
     writeFileSync(scout, JSON.stringify({ 'Category:Top': { depth: 0, files: 3, subcats: 0, parents: [] } }));
@@ -1050,6 +1392,106 @@ describe('harvest of a set that is found by searching', () => {
     const rce: ImageRecord[] = [];
     for await (const r of readJsonl<ImageRecord>(join(out, 'commons-rce.jsonl.gz'))) rce.push(r);
     expect(rce.map((r) => r.id)).toEqual(['commons-rce:10', 'commons-rce:11', 'commons-rce:12']);
+  });
+
+  describe('the order of a search listing', () => {
+    const RCE_SEARCH = 'incategory:"Images from the Rijksdienst voor het Cultureel Erfgoed" intitle:Amsterdam';
+    const listed = (net: ReturnType<typeof fakeNet>) =>
+      net
+        .urls()
+        .filter((u) => u.searchParams.get('generator') === 'search')
+        .map((u) => [u.searchParams.get('gsrsearch')?.split('prefix:')[1], u.searchParams.get('gsroffset'), u.searchParams.get('gsrsort')]);
+    /** Counts on disk (letters A and C hold files), so a run goes straight to the listings. */
+    const plantCounts = (): void => {
+      mkdirSync(join(dir, 'rce'), { recursive: true });
+      writeFileSync(join(dir, 'rce', 'counts-titel.json'), JSON.stringify({ search: RCE_SEARCH, total: 5, prefixes: { A: 3, B: 0, C: 2 }, uncovered: { '': 0 } }));
+    };
+    const letterDir = (letter: string): string => join(dir, 'rce', 'files', `titel-${slug(`prefix ${letter}`)}`);
+    /** Letter A has three pages of one file each (10, 11, 12), letter C two (20, 21). */
+    const lettersNet = () =>
+      fakeNet((url) => {
+        const q = url.searchParams;
+        const s = q.get('gsrsearch') ?? '';
+        const offset = Number(q.get('gsroffset') ?? '0');
+        if (q.get('generator') === 'search' && s === `${RCE_SEARCH} prefix:File:A`) return { json: answer([10 + offset], offset < 2 ? { gsroffset: String(offset + 1), continue: 'gsroffset||' } : undefined) };
+        if (q.get('generator') === 'search' && s === `${RCE_SEARCH} prefix:File:C`) return { json: answer([20 + offset], offset < 1 ? { gsroffset: String(offset + 1), continue: 'gsroffset||' } : undefined) };
+        return { status: 400, text: `unexpected ${url.search}` };
+      });
+
+    it('is asked to be stable, oldest file first, for every listing of both sets', async () => {
+      for (const set of ['na', 'rce'] as const) {
+        resetHostState();
+        const net = fakeNet((url) => {
+          const q = url.searchParams;
+          if (q.get('list') === 'search') return { json: hits(/prefix:File:[^A]$/.test(q.get('srsearch') ?? '') ? 0 : 2) };
+          if (q.get('generator') === 'search') return q.get('gsroffset') ? { json: answer([11]) } : { json: answer([10], { gsroffset: '1', continue: 'gsroffset||' }) };
+          return { status: 400, text: `unexpected ${url.search}` };
+        });
+        const result = await new CommonsHarvester({ rawDir: dir, ...net }).searchSet(set);
+        expect(result.complete).toBe(true);
+        const rows = listed(net);
+        // the first set is two searches, the other one; each has one letter with two pages
+        expect(rows).toHaveLength(set === 'na' ? 4 : 2);
+        for (const [, , order] of rows) expect(order).toBe('create_timestamp_asc');
+        // the order belongs to a listing: a count has none
+        const counted = net.urls().filter((u) => u.searchParams.get('list') === 'search');
+        expect(counted.length).toBeGreaterThan(0);
+        for (const u of counted) expect([...u.searchParams.keys()].filter((k) => /sort/.test(k))).toEqual([]);
+        for (const name of readdirSync(join(dir, set, 'files'))) expect(JSON.parse(stateIn(join(dir, set, 'files', name)).query).gsrsort).toBe('create_timestamp_asc');
+      }
+    });
+
+    it('stays as it was in a listing that has saved pages from before, until that listing is complete', async () => {
+      plantCounts();
+      // letter A was started by the code that did not ask for an order: one page of three is on disk
+      plantListing(letterDir('A'), SAVED_WITHOUT_ORDER.rceA, [10], { gsroffset: '1', continue: 'gsroffset||' });
+
+      // the next run stops after one answer
+      const run1 = lettersNet();
+      const first = await new CommonsHarvester({ rawDir: dir, ...run1, maxRequests: 1 }).searchSet('rce');
+      expect(first.complete).toBe(false);
+      expect(listed(run1)).toEqual([['File:A', '1', null]]);
+      expect(stateIn(letterDir('A'))).toMatchObject({ done: false, pages: 2, continue: { gsroffset: '2', continue: 'gsroffset||' }, query: SAVED_WITHOUT_ORDER.rceA });
+
+      // the run after that finishes letter A in its old order and starts letter C in the stable one
+      resetHostState();
+      const run2 = lettersNet();
+      const second = await new CommonsHarvester({ rawDir: dir, ...run2 }).searchSet('rce');
+      expect(second).toEqual({ complete: true, listings: 2, listingsDone: 2 });
+      expect(listed(run2)).toEqual([
+        ['File:A', '2', null],
+        ['File:C', null, 'create_timestamp_asc'],
+        ['File:C', '1', 'create_timestamp_asc'],
+      ]);
+
+      // no gap, no page twice, and the saved request of the old listing is untouched
+      const a = letterDir('A');
+      expect(pagesIn(a)).toEqual(['p00001.json.gz', 'p00002.json.gz', 'p00003.json.gz']);
+      expect([...idsIn(a, 'p00001.json.gz'), ...idsIn(a, 'p00002.json.gz'), ...idsIn(a, 'p00003.json.gz')]).toEqual([10, 11, 12]);
+      expect(stateIn(a)).toMatchObject({ done: true, pages: 3, items: 3, continue: null, query: SAVED_WITHOUT_ORDER.rceA });
+      expect(JSON.parse(stateIn(letterDir('C')).query).gsrsort).toBe('create_timestamp_asc');
+
+      const out = join(dir, 'records');
+      await normalizeCommons({ rawDir: dir, outDir: out, statsPath: join(dir, 'stats.json') });
+      const rce: ImageRecord[] = [];
+      for await (const r of readJsonl<ImageRecord>(join(out, 'commons-rce.jsonl.gz'))) rce.push(r);
+      expect(rce.map((r) => r.sourceId)).toEqual(['10', '11', '12', '20', '21']);
+
+      // a complete listing is never asked again, whatever order it was read in
+      resetHostState();
+      const run3 = fakeNet([]);
+      expect((await new CommonsHarvester({ rawDir: dir, ...run3 }).searchSet('rce')).complete).toBe(true);
+      expect(run3.urls()).toHaveLength(0);
+    });
+
+    it('does not excuse a folder whose saved pages belong to another search', async () => {
+      plantCounts();
+      plantListing(letterDir('A'), SAVED_WITHOUT_ORDER.rceA.replace('intitle:Amsterdam', 'intitle:Rotterdam'), [10], { gsroffset: '1', continue: 'gsroffset||' });
+      const net = lettersNet();
+      await expect(new CommonsHarvester({ rawDir: dir, ...net }).searchSet('rce')).rejects.toThrow(/another request/);
+      expect(net.urls()).toHaveLength(0);
+      expect(pagesIn(letterDir('A'))).toEqual(['p00001.json.gz']);
+    });
   });
 
   it('waits and asks again when the search is too busy or gives no count', async () => {

@@ -35,15 +35,19 @@ export function kindFromAat(iri: string): Kind {
 /** When a record has several types, the first kind of this order wins. */
 const RIJKS_KIND_ORDER: Kind[] = ['photo', 'postcard', 'painting', 'drawing', 'map', 'poster', 'print'];
 
-/** Dutch type labels that say the object is a picture, per kind. */
+/**
+ * Dutch type labels that say the object is a picture, per kind. The last labels of photo, drawing
+ * and print were added after the first build: an instant photo ("direct-klaar foto"), a design
+ * drawing ("ontwerptekening"), a costume print and a title print.
+ */
 const RIJKS_PICTURE_TYPES: Partial<Record<Kind, string[]>> = {
-  photo: ['foto', 'stereofoto', 'kabinetfoto', 'carte-de-visite', 'daguerreotypie', 'negatief'],
+  photo: ['foto', 'stereofoto', 'kabinetfoto', 'carte-de-visite', 'daguerreotypie', 'negatief', 'direct-klaar foto'],
   postcard: ['prentbriefkaart'],
   painting: ['schilderij'],
-  drawing: ['tekening', 'schetsboekblad', 'aquarel'],
+  drawing: ['tekening', 'schetsboekblad', 'aquarel', 'ontwerptekening'],
   map: ['kaart', 'plattegrond'],
   poster: ['affiche'],
-  print: ['prent', 'fotomechanische afdruk', 'spotprent', 'boekillustratie', 'reproductie'],
+  print: ['prent', 'fotomechanische afdruk', 'spotprent', 'boekillustratie', 'reproductie', 'kostuumprent', 'titelprent'],
 };
 
 /**
@@ -98,9 +102,10 @@ const COMMONS_DOCUMENT_TYPES: ReadonlyMap<string, Kind> = new Map<string, Kind>(
 ]);
 
 /**
- * Categories that say what the file is, not what it shows. Only two forms count for the kinds
- * other than photo: "<kinds> in the Stadsarchief Amsterdam" and "<kinds> of Amsterdam". A press
- * photo in "Paintings by ..." or "Posters in the Netherlands" therefore stays a photo.
+ * Categories that say what the file is, not what it shows. Read on the name in lower case,
+ * without "Category:". Only two forms count for the kinds other than photo: "<kinds> in the
+ * Stadsarchief Amsterdam" and "<kinds> of Amsterdam". A press photo in "Paintings by ..." or
+ * "Posters in the Netherlands" therefore stays a photo.
  * Checked in this order; photo and postcard first, because the rule for photos after 1945 hangs on them.
  */
 const COMMONS_CATEGORY_KINDS: [Kind, RegExp][] = [
@@ -114,13 +119,36 @@ const COMMONS_CATEGORY_KINDS: [Kind, RegExp][] = [
   ['print', /\bprints (?:in the stadsarchief amsterdam|of amsterdam)\b/],
 ];
 
+/** A century, a decade or a year in front of the kind word: "17th-century ", "1750s ", "1663 ". */
+const PERIOD = String.raw`(?:\d{1,2}(?:st|nd|rd|th)[- ]century |\d{4}s? )?`;
+
+/**
+ * Categories by subject, asked only when nothing above answered: a name that opens with
+ * "Engravings of", "Etchings of", "Prints of", "Drawings of" or "Paintings of" ("Etchings of
+ * bridges", "Drawings of Dam Square, Amsterdam", "Paintings of the Royal Palace of Amsterdam"),
+ * with at most a century, decade or year in front. Such a category is filled with the works
+ * themselves, so the file is no photo. The kind word has to open the name: "Albumen prints of ..."
+ * are photographs and "Architectural drawings of ..." is another kind.
+ *
+ * These names are less exact than the archive's own. Among the archive's files some drawings also
+ * sit in "Prints of ..." or "Paintings of ..." (a watercolour is filed under both), and a file with
+ * "Drawings of ..." next to one of the others is a drawing. Hence the order here: drawing first.
+ */
+const COMMONS_SUBJECT_CATEGORY_KINDS: [Kind, RegExp][] = [
+  ['drawing', new RegExp(String.raw`^${PERIOD}drawings of \S`)],
+  ['painting', new RegExp(String.raw`^${PERIOD}paintings of \S`)],
+  ['print', new RegExp(String.raw`^${PERIOD}(?:engravings|etchings|prints) of \S`)],
+];
+
 /** File types that are a picture made of pixels. */
 const RASTER_MIME = new Set(['image/jpeg', 'image/tiff', 'image/png', 'image/gif', 'image/webp']);
 
 /**
- * Kind of a Commons file. First the archive's own document type line, then the categories, and
- * when neither says anything: a photo. That is the careful answer, because a photo from 1946 on is
- * only sold after a check by hand. A file whose type is known and is no pixel picture is `other`.
+ * Kind of a Commons file. First the archive's own document type line, then the categories that
+ * name the kind of file, then the categories by subject ("Engravings of ...", "Drawings of ...",
+ * "Paintings of ..."), and when none says anything: a photo. That is the careful answer, because a
+ * photo from 1946 on is only sold after a check by hand. A file whose type is known and is no
+ * pixel picture is `other`.
  */
 export function kindFromCommons(o: { documentType?: string; categories: string[]; mime: string }): Kind {
   const mime = typeof o.mime === 'string' ? o.mime.trim().toLowerCase() : '';
@@ -134,8 +162,10 @@ export function kindFromCommons(o: { documentType?: string; categories: string[]
   const categories = (o.categories ?? [])
     .filter((c): c is string => typeof c === 'string')
     .map((c) => normaliseLabel(c.replace(/^category:/i, '').replace(/_/g, ' ')));
-  for (const [kind, pattern] of COMMONS_CATEGORY_KINDS) {
-    if (categories.some((c) => pattern.test(c))) return kind;
+  for (const table of [COMMONS_CATEGORY_KINDS, COMMONS_SUBJECT_CATEGORY_KINDS]) {
+    for (const [kind, pattern] of table) {
+      if (categories.some((c) => pattern.test(c))) return kind;
+    }
   }
   return 'photo';
 }

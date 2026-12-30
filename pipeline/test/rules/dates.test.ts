@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { LATEST_YEAR, yearsFromFreeText, yearsFromIsoRange, yearsFromRijksDate } from '../../src/rules/dates.ts';
+import type { Kind } from '../../src/schema.ts';
+import {
+  FIRST_YEAR_ON_A_PHOTO,
+  LATEST_YEAR,
+  yearsFromFreeText,
+  yearsFromIsoRange,
+  yearsFromRijksDate,
+  yearsWithoutTypingError,
+} from '../../src/rules/dates.ts';
 
 describe('yearsFromIsoRange', () => {
   it('takes the years of begin and end', () => {
@@ -194,6 +202,97 @@ describe('yearsFromFreeText', () => {
     expect(yearsFromFreeText('31 december 1729 ca.')).toEqual({ yearFrom: 1724, yearTo: 1734 });
   });
 
+  it('reads "na" as 25 years on and "voor" as 25 years back', () => {
+    expect(yearsFromFreeText('na 1885')).toEqual({ yearFrom: 1885, yearTo: 1910 });
+    expect(yearsFromFreeText('voor 1905')).toEqual({ yearFrom: 1880, yearTo: 1905 });
+    expect(yearsFromFreeText('Voor 1905')).toEqual({ yearFrom: 1880, yearTo: 1905 });
+    expect(yearsFromFreeText('vóór 1905')).toEqual({ yearFrom: 1880, yearTo: 1905 });
+    expect(yearsFromFreeText('in of na 1885')).toEqual({ yearFrom: 1885, yearTo: 1910 });
+    expect(yearsFromFreeText('in of voor 1905')).toEqual({ yearFrom: 1880, yearTo: 1905 });
+    expect(yearsFromFreeText('<span>voor  1905</span>')).toEqual({ yearFrom: 1880, yearTo: 1905 });
+    expect(yearsFromFreeText('na 1885-03-01')).toEqual({ yearFrom: 1885, yearTo: 1910 });
+  });
+
+  it('reads the English words the same way', () => {
+    expect(yearsFromFreeText('after 1885')).toEqual({ yearFrom: 1885, yearTo: 1910 });
+    expect(yearsFromFreeText('before 1905')).toEqual({ yearFrom: 1880, yearTo: 1905 });
+    expect(yearsFromFreeText('in or after 1885')).toEqual({ yearFrom: 1885, yearTo: 1910 });
+    expect(yearsFromFreeText('in or before 1905')).toEqual({ yearFrom: 1880, yearTo: 1905 });
+    expect(yearsFromFreeText('Before 1905')).toEqual({ yearFrom: 1880, yearTo: 1905 });
+  });
+
+  it('gives the years the Rijksmuseum reading gives for the same words', () => {
+    const texts = [
+      'na 1885', 'voor 1905', 'in of na 1751', 'in of voor 1779', 'after 1675', 'before 1611', 'in or after 1837',
+      'in or before 1850', 'na ca. 1659', 'voor ca. 1700', 'after c. 1659',
+      'na 1677 - voor 1683', 'voor 1744 - na 1760', '1850 - na 1860', 'in of na 1837 - in of voor 1850',
+    ];
+    for (const text of texts) expect(yearsFromFreeText(text), text).toEqual(yearsFromRijksDate([text]));
+  });
+
+  it('uses "na" and "voor" only for an end that no other year gives', () => {
+    // The first year starts the range and the last year ends it; the word reaches on only past those.
+    expect(yearsFromFreeText('na 1677 - voor 1683')).toEqual({ yearFrom: 1677, yearTo: 1683 });
+    expect(yearsFromFreeText('na 1880 en voor 1900')).toEqual({ yearFrom: 1880, yearTo: 1900 });
+    expect(yearsFromFreeText('voor 1744 - na 1760')).toEqual({ yearFrom: 1719, yearTo: 1785 });
+    expect(yearsFromFreeText('1850 - na 1860')).toEqual({ yearFrom: 1850, yearTo: 1885 });
+    expect(yearsFromFreeText('voor 1905 (1898?)')).toEqual({ yearFrom: 1898, yearTo: 1905 });
+    expect(yearsFromFreeText('1870, na 1885')).toEqual({ yearFrom: 1870, yearTo: 1910 });
+    // The order in the text does not matter: a later year named first still ends the range.
+    expect(yearsFromFreeText('1900, na 1880')).toEqual({ yearFrom: 1880, yearTo: 1900 });
+    expect(yearsFromFreeText('1880, voor 1900')).toEqual({ yearFrom: 1880, yearTo: 1900 });
+    // The same year twice: the word still counts.
+    expect(yearsFromFreeText('1885 of na 1885')).toEqual({ yearFrom: 1885, yearTo: 1910 });
+    expect(yearsFromFreeText('na 1885, 1885')).toEqual({ yearFrom: 1885, yearTo: 1910 });
+    expect(yearsFromFreeText('1905 of voor 1905')).toEqual({ yearFrom: 1880, yearTo: 1905 });
+    expect(yearsFromFreeText('voor 1905, 1905')).toEqual({ yearFrom: 1880, yearTo: 1905 });
+  });
+
+  it('reads "vóór" also when the accents are written as separate marks', () => {
+    expect(yearsFromFreeText('vo\u0301o\u0301r 1905')).toEqual({ yearFrom: 1880, yearTo: 1905 });
+  });
+
+  it('widens "na" and "voor" with circa as well', () => {
+    expect(yearsFromFreeText('na ca. 1885')).toEqual({ yearFrom: 1880, yearTo: 1915 });
+    expect(yearsFromFreeText('voor circa 1905')).toEqual({ yearFrom: 1875, yearTo: 1910 });
+    expect(yearsFromFreeText('voor c. 1905')).toEqual({ yearFrom: 1875, yearTo: 1910 });
+  });
+
+  it('reads "voor" in front of the year when the hidden machine-readable date follows', () => {
+    expect(
+      yearsFromFreeText('voor 1905<div style="display: none;">date QS:P,+1905-00-00T00:00:00Z/7,P1326,+1905-00-00T00:00:00Z/9</div>'),
+    ).toEqual({ yearFrom: 1880, yearTo: 1905 });
+    expect(yearsFromFreeText('na 1885date QS:P,+1885-00-00T00:00:00Z/7,P1319,+1885-00-00T00:00:00Z/9')).toEqual({
+      yearFrom: 1885,
+      yearTo: 1910,
+    });
+  });
+
+  it('does not take "na" or "voor" that is part of a word, or that does not stand directly before the year', () => {
+    expect(yearsFromFreeText('voorjaar 1905')).toEqual({ yearFrom: 1905, yearTo: 1905 });
+    expect(yearsFromFreeText('najaar 1905')).toEqual({ yearFrom: 1905, yearTo: 1905 });
+    expect(yearsFromFreeText('voorstelling: 1567')).toEqual({ yearFrom: 1567, yearTo: 1567 });
+    expect(yearsFromFreeText('Panorama 1905')).toEqual({ yearFrom: 1905, yearTo: 1905 });
+    expect(yearsFromFreeText('hierna 1905')).toEqual({ yearFrom: 1905, yearTo: 1905 });
+    expect(yearsFromFreeText('daarvoor 1905')).toEqual({ yearFrom: 1905, yearTo: 1905 });
+    expect(yearsFromFreeText('opname voor de sloop, 1905')).toEqual({ yearFrom: 1905, yearTo: 1905 });
+    expect(yearsFromFreeText('voor-1905')).toEqual({ yearFrom: 1905, yearTo: 1905 });
+    expect(yearsFromFreeText('1885 na')).toEqual({ yearFrom: 1885, yearTo: 1885 });
+  });
+
+  it('keeps "na" and "voor" inside the years that can be real', () => {
+    expect(yearsFromFreeText(`na ${LATEST_YEAR - 10}`)).toEqual({ yearFrom: LATEST_YEAR - 10, yearTo: LATEST_YEAR });
+    expect(yearsFromFreeText(`na ca. ${LATEST_YEAR - 10}`)).toEqual({ yearFrom: LATEST_YEAR - 15, yearTo: LATEST_YEAR });
+    // A number that is no year stays no year, with the word or without.
+    expect(yearsFromFreeText('voor 1399')).toEqual({});
+    expect(yearsFromFreeText('na 9999')).toEqual({});
+    expect(yearsFromFreeText('voor 12345')).toEqual({});
+  });
+
+  it('is still undated for an upload date with such a word', () => {
+    expect(yearsFromFreeText('voor 2005 (originele uploaddatum)')).toEqual({});
+  });
+
   it('does not take part of a word or the initials of a name for "circa"', () => {
     expect(yearsFromFreeText('Toscane 1900')).toEqual({ yearFrom: 1900, yearTo: 1900 });
     expect(yearsFromFreeText('etc. 1900')).toEqual({ yearFrom: 1900, yearTo: 1900 });
@@ -275,5 +374,58 @@ describe('yearsFromFreeText', () => {
   it('strips tags without gluing the text around them together', () => {
     expect(yearsFromFreeText('<b>18</b><i>93</i>')).toEqual({});
     expect(yearsFromFreeText('<time datetime="1893-05-01">mei 1893</time>')).toEqual({ yearFrom: 1893, yearTo: 1893 });
+  });
+});
+
+describe('yearsWithoutTypingError', () => {
+  it('drops a year before 1400 on a photo or postcard: nobody dated a photo that way on purpose', () => {
+    // The three archive records that carry such a year: 1069, 1085 and 1190 on a photo.
+    expect(yearsWithoutTypingError('photo', { yearFrom: 1069, yearTo: 1069 })).toEqual({});
+    expect(yearsWithoutTypingError('photo', { yearFrom: 1085, yearTo: 1085 })).toEqual({});
+    expect(yearsWithoutTypingError('photo', { yearFrom: 1190, yearTo: 1190 })).toEqual({});
+    expect(yearsWithoutTypingError('postcard', { yearFrom: 1190, yearTo: 1190 })).toEqual({});
+    expect(yearsWithoutTypingError('photo', { yearFrom: FIRST_YEAR_ON_A_PHOTO - 1, yearTo: FIRST_YEAR_ON_A_PHOTO - 1 })).toEqual({});
+    expect(yearsWithoutTypingError('photo', { yearFrom: 18, yearTo: 18 })).toEqual({});
+    expect(yearsWithoutTypingError('photo', { yearFrom: -500, yearTo: -400 })).toEqual({});
+  });
+
+  it('drops the whole range when one end is such a year', () => {
+    expect(yearsWithoutTypingError('photo', { yearFrom: 1085, yearTo: 1985 })).toEqual({});
+    expect(yearsWithoutTypingError('photo', { yearFrom: 1190 })).toEqual({});
+    expect(yearsWithoutTypingError('postcard', { yearTo: 1190 })).toEqual({});
+  });
+
+  it('uses 1400 as the first year that is kept', () => {
+    expect(FIRST_YEAR_ON_A_PHOTO).toBe(1400);
+    expect(yearsWithoutTypingError('photo', { yearFrom: 1400, yearTo: 1400 })).toEqual({ yearFrom: 1400, yearTo: 1400 });
+  });
+
+  it('keeps a photo dated from 1400 on, also when that is before photography', () => {
+    // A photo of a painting is often dated by the painting.
+    expect(yearsWithoutTypingError('photo', { yearFrom: 1650, yearTo: 1660 })).toEqual({ yearFrom: 1650, yearTo: 1660 });
+    expect(yearsWithoutTypingError('photo', { yearFrom: 1894, yearTo: 1894 })).toEqual({ yearFrom: 1894, yearTo: 1894 });
+    expect(yearsWithoutTypingError('postcard', { yearFrom: 1905, yearTo: 1910 })).toEqual({ yearFrom: 1905, yearTo: 1910 });
+  });
+
+  it('keeps an early year on every other kind', () => {
+    const others: Kind[] = ['print', 'map', 'poster', 'drawing', 'building-drawing', 'painting', 'other'];
+    for (const kind of others) {
+      expect(yearsWithoutTypingError(kind, { yearFrom: 1069, yearTo: 1069 }), kind).toEqual({ yearFrom: 1069, yearTo: 1069 });
+    }
+  });
+
+  it('leaves an undated record undated', () => {
+    expect(yearsWithoutTypingError('photo', {})).toEqual({});
+    expect(yearsWithoutTypingError('print', {})).toEqual({});
+  });
+
+  it('takes a whole record and gives back only the years', () => {
+    const record = { kind: 'photo' as Kind, title: 'Entrepotdok', yearFrom: 1190, yearTo: 1190, dateText: '1190-01-01/1190-12-31' };
+    expect(yearsWithoutTypingError(record.kind, record)).toEqual({});
+    // The source's own wording is not touched.
+    expect(record.dateText).toBe('1190-01-01/1190-12-31');
+    expect(record.yearFrom).toBe(1190);
+    const fine = { kind: 'photo' as Kind, title: 'Dam', yearFrom: 1894, yearTo: 1895, dateText: '1894/1895' };
+    expect(yearsWithoutTypingError(fine.kind, fine)).toEqual({ yearFrom: 1894, yearTo: 1895 });
   });
 });

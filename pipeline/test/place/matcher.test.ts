@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findPlaces, findPlacesWithDoubts, firstMention, houseNumberAfterStreet, isBuildingName, OTHER_TOWNS } from '../../src/place/matcher.ts';
+import { findPlaces, findPlacesWithDoubts, firstMention, houseNumberAfterStreet, isBuildingName, isOtherTown, OTHER_TOWNS } from '../../src/place/matcher.ts';
 import { BUILDINGS, STREETS, URI, makeBuildings, makeStreets, street } from './helpers.ts';
 
 const idx = { streets: makeStreets(STREETS), buildings: makeBuildings(BUILDINGS) };
@@ -65,16 +65,302 @@ describe('findPlaces: street names', () => {
   });
 });
 
-describe('findPlaces: short names', () => {
-  it('matches a name shorter than 4 letters only at the start of the text', () => {
-    expect(findPlaces('Dam met tramverkeer', idx).map((m) => m.streetUri)).toEqual([URI.dam]);
-    expect(findPlaces('Tramverkeer op de Dam', idx)).toEqual([]);
-    expect(findPlaces('Gezicht op de dam in de rivier', idx)).toEqual([]);
+describe('findPlaces: short names (decision D3)', () => {
+  const NES = 'https://adamlink.nl/geo/street/nes/3107';
+  const short = {
+    streets: makeStreets([
+      ...STREETS,
+      street({ uri: NES, name: 'Nes', lines: [[[4.8930, 52.3722], [4.8946, 52.3696]]] }),
+      // The other street names of fewer than four letters: neither is safe to match in a caption.
+      street({ uri: 'https://adamlink.nl/geo/street/t-hol/5730', name: "'t Hol", altNames: ['Hol'] }),
+      street({ uri: 'https://adamlink.nl/geo/street/ringweg/8250', name: 'Ringweg', altNames: ['A10'] }),
+    ]),
+    buildings: makeBuildings(BUILDINGS),
+  };
+  const streetsIn = (text: string) => findPlaces(text, short).map((m) => m.streetUri);
+
+  it('matches a short name at the start of the text', () => {
+    expect(streetsIn('Dam met tramverkeer')).toEqual([URI.dam]);
+    expect(streetsIn('Nes 57')).toEqual([NES]);
+  });
+
+  it('matches Dam and Nes in the middle of a text when they follow "de" or "den" and have a capital', () => {
+    expect(findPlaces('Tramverkeer op de Dam', short)).toEqual([{ streetUri: URI.dam, matched: 'Dam' }]);
+    expect(streetsIn('Kermis op den Dam')).toEqual([URI.dam]);
+    expect(streetsIn('Het Koninklijk Paleis aan de Dam, gezien vanaf het Rokin').includes(URI.dam)).toBe(true);
+    expect(streetsIn('Gezicht in de Nes naar het zuiden')).toEqual([NES]);
+    expect(findPlaces('De Dam 4 mei 1960', short)).toEqual([{ streetUri: URI.dam, matched: 'Dam' }]);
+    expect(findPlaces('Huis aan de Dam 12a', short)).toEqual([{ streetUri: URI.dam, houseNumber: '12a', matched: 'Dam' }]);
+  });
+
+  it('does not match them without a capital, without the article, or as part of a longer word', () => {
+    expect(streetsIn('Gezicht op de dam in de rivier')).toEqual([]);
+    expect(streetsIn('De heer Jan Dam bij zijn winkel')).toEqual([]);
+    expect(streetsIn('Vergadering over het Dam-plan')).toEqual([]);
+    expect(streetsIn('De Dam-ontruiming van 1970')).toEqual([]);
+    // At the start of a text a short street name counts as it always did.
+    expect(streetsIn('Dam-zuidzijde')).toEqual([URI.dam]);
+    expect(streetsIn('Portret van A. van Nes')).toEqual([]);
+    expect(streetsIn('Mevrouw Van der Nes')).toEqual([]);
+  });
+
+  it('does not take a surname with "van den" for the square', () => {
+    expect(streetsIn('Portret van J. van den Dam, wethouder')).toEqual([]);
+    expect(streetsIn('De schilder Piet van den Dam aan het werk')).toEqual([]);
+    // Not a person: the side of the square.
+    expect(streetsIn('De zuidzijde van de Dam')).toEqual([URI.dam]);
+  });
+
+  it('never matches Hol or A10 in the middle of a text', () => {
+    expect(streetsIn('Portret van de componist Richard Hol')).toEqual([]);
+    expect(streetsIn('Mist in het Hol van de leeuw')).toEqual([]);
+    expect(streetsIn('File op de A10 bij de Coentunnel')).toEqual([]);
   });
 
   it('matches a name of 4 letters anywhere', () => {
     const local = { streets: makeStreets([street({ uri: 'u:kolk', name: 'Kolk' })]), buildings: makeBuildings([]) };
     expect(findPlaces('Schuiten in de Kolk', local).map((m) => m.streetUri)).toEqual(['u:kolk']);
+  });
+});
+
+describe('findPlaces: areas (decisions D1, D3, D4)', () => {
+  const RINGSLOOT = 'https://adamlink.nl/geo/street/ringsloot-bijlmermeer/6003';
+  const lists = {
+    streets: makeStreets([...STREETS, street({ uri: RINGSLOOT, name: 'Ringsloot (Bijlmermeer)', altNames: ['Bijlmermeer'], until: 1971, lines: [[[4.9480, 52.3270], [4.9560, 52.3300]]] })]),
+    buildings: makeBuildings(BUILDINGS),
+  };
+  const areasIn = (text: string) => findPlacesWithDoubts(text, lists).areas.map((a) => `${a.areaKey} ${a.matched}`);
+  const IJ = 'wd:Q338137';
+
+  it('reads "het IJ" and "het Y" as the same water, an area', () => {
+    const found = findPlacesWithDoubts('Schepen op het IJ', lists);
+    expect(found.matches).toEqual([]);
+    expect(found.areas).toEqual([{ areaKey: IJ, areaName: 'IJ', matched: 'IJ', point: [4.91642, 52.37976] }]);
+    expect(areasIn('Gezicht op de stad aan het Y')).toEqual([`${IJ} Y`]);
+    expect(areasIn("Schepen op 't IJ voor de stad")).toEqual([`${IJ} IJ`]);
+    expect(areasIn('Schepen op ’t Y')).toEqual([`${IJ} Y`]);
+  });
+
+  it('reads the place labels "IJ" and "Afgesloten IJ" as that water', () => {
+    expect(areasIn('IJ')).toEqual([`${IJ} IJ`]);
+    expect(areasIn('Afgesloten IJ')).toEqual([`${IJ} Afgesloten IJ`]);
+    expect(areasIn('Het Afgesloten IJ met de De Ruijterkade')).toEqual([`${IJ} Afgesloten IJ`]);
+  });
+
+  it('gives the water once, however often and however it is written', () => {
+    expect(areasIn('Het IJ, vroeger het Y')).toEqual([`${IJ} IJ`]);
+  });
+
+  it('does not read IJ or Y as the water in a longer word, an initial or without "het"', () => {
+    expect(areasIn('Bouw van de IJ-tunnel')).toEqual([]);
+    expect(areasIn('De IJ-oever bij avond')).toEqual([]);
+    expect(areasIn('Ontwerp door IJ. Jansen')).toEqual([]);
+    expect(areasIn('IJ. Jansen, architect')).toEqual([]);
+    expect(areasIn('Y. de Vries en echtgenote')).toEqual([]);
+    expect(areasIn('Zeilwedstrijd op het Buiten-IJ')).toEqual([]);
+    expect(areasIn('Plan Y voor de binnenstad')).toEqual([]);
+    expect(areasIn('Schepen op het ij')).toEqual([]);
+    expect(areasIn('schepen op het ij')).toEqual([]);
+  });
+
+  it('reads Bijlmermeer as an area, not as the ring ditch that the street list calls so', () => {
+    const found = findPlacesWithDoubts('Nieuwbouw in de Bijlmermeer', lists, 1972);
+    expect(found.matches).toEqual([]);
+    expect(found.areas).toEqual([{ areaKey: 'wd:Q128498', areaName: 'Bijlmermeer', matched: 'Bijlmermeer', point: [4.96528, 52.31861] }]);
+    expect(findPlaces('Ringsloot (Bijlmermeer)', lists, 1960).map((m) => m.streetUri)).toEqual([RINGSLOOT]);
+  });
+
+  it('gives streets and areas side by side', () => {
+    const found = findPlacesWithDoubts('De Prinsengracht en het IJ', lists);
+    expect(found.matches.map((m) => m.streetUri)).toEqual([URI.prinsengracht]);
+    expect(found.areas.map((a) => a.areaKey)).toEqual([IJ]);
+  });
+
+  it('leaves an area next to another town alone', () => {
+    expect(areasIn('Het IJ bij Zaandam')).toEqual([]);
+  });
+});
+
+describe('findPlaces: a street name inside the name of a person (decision D4)', () => {
+  const RUSLAND = 'https://adamlink.nl/geo/street/rusland/3914';
+  const DEN_TEX = 'https://adamlink.nl/geo/street/den-texstraat/959';
+  const PC_HOOFT = 'https://adamlink.nl/geo/street/pieter-cornelisz-hooftstraat/3567';
+  const MARKEN = 'https://adamlink.nl/geo/street/valkenburgerstraat/4618';
+  const lists = {
+    streets: makeStreets([
+      ...STREETS,
+      street({ uri: RUSLAND, name: 'Rusland', lines: [[[4.8960, 52.3704], [4.8975, 52.3707]]] }),
+      street({ uri: DEN_TEX, name: 'Den Texstraat', altNames: ['Den Tex', 'Den Texstr.'], since: 1880, lines: [[[4.8930, 52.3590], [4.8975, 52.3597]]] }),
+      street({ uri: PC_HOOFT, name: 'Pieter Cornelisz. Hooftstraat', altNames: ['P.C. Hooftstraat', 'Pieter Corneliszoon Hooft'], since: 1872, lines: [[[4.8830, 52.3605], [4.8770, 52.3585]]] }),
+      street({ uri: MARKEN, name: 'Valkenburgerstraat', altNames: ['Marken'], lines: [[[4.9040, 52.3690], [4.9075, 52.3712]]] }),
+    ]),
+    buildings: makeBuildings(BUILDINGS),
+  };
+  const streetsIn = (text: string, year?: number) => findPlaces(text, lists, year).map((m) => m.streetUri);
+
+  it('does not take "Czaar Peter van Rusland" for the street Rusland', () => {
+    expect(streetsIn('Bezoek van Czaar Peter van Rusland aan Zaandam')).toEqual([]);
+    expect(streetsIn('Tsaar Alexander van Rusland op bezoek in de stad')).toEqual([]);
+    expect(streetsIn('Portret van Catharina II van Rusland')).toEqual([]);
+  });
+
+  it('does not take the country for the street: Rusland counts only with a house number', () => {
+    expect(streetsIn('Rusland.')).toEqual([]);
+    expect(streetsIn('Reis naar Rusland, 1966')).toEqual([]);
+    expect(findPlaces('Rusland 27, voorgevel', lists)).toEqual([{ streetUri: RUSLAND, houseNumber: '27', matched: 'Rusland' }]);
+    expect(findPlaces('Het huis Rusland 5', lists)).toEqual([{ streetUri: RUSLAND, houseNumber: '5', matched: 'Rusland' }]);
+  });
+
+  it('does not take "den Tex" for the Den Texstraat', () => {
+    expect(streetsIn('Portret van burgemeester C.J.A. den Tex')).toEqual([]);
+    expect(streetsIn('Mr. Den Tex opent de tentoonstelling')).toEqual([]);
+    expect(streetsIn('Den Texstraat 12')).toEqual([DEN_TEX]);
+    expect(streetsIn('Hoek Den Texstr. en Weteringschans')).toEqual([DEN_TEX]);
+  });
+
+  it('does not take the poet for the street that is called after him', () => {
+    expect(streetsIn('Borstbeeld van Pieter Corneliszoon Hooft')).toEqual([]);
+    expect(streetsIn('Winkels in de P.C. Hooftstraat')).toEqual([PC_HOOFT]);
+  });
+
+  it('does not take "Gijsbrecht van Amstel" or "Ploos van Amstel" for the street Amstel', () => {
+    expect(streetsIn('Scène uit de Gijsbrecht van Amstel')).toEqual([]);
+    expect(streetsIn('Tekening door Cornelis Ploos van Amstel')).toEqual([]);
+    expect(streetsIn('Portret van J. van Marken')).toEqual([]);
+  });
+
+  it('leaves a building after "van" alone', () => {
+    expect(findPlaces('De Toren van de Westerkerk', lists).map((m) => m.buildingUri)).toEqual([URI.westerkerk]);
+    expect(findPlaces('De Burgerzaal van het Paleis op de Dam', lists).map((m) => m.buildingUri)).toEqual([URI.paleis]);
+  });
+
+  it('does not take the owner of a map book for the place of the map', () => {
+    // The maps of such a book show land that the institution owned, in the polders around the city.
+    expect(findPlaces('Kaart 11 van kaartboek B van het Paleis op de Dam', lists)).toEqual([]);
+    expect(findPlaces('Kaart 3 van het kaartboek van de Westerkerk met een stuk land', lists)).toEqual([]);
+    expect(findPlaces('Kaartboek bewaard in het Paleis op de Dam', lists).map((m) => m.buildingUri)).toEqual([URI.paleis]);
+  });
+
+  it('still takes a street after "van" when no name of a person stands before it', () => {
+    expect(streetsIn('Gezicht op de oever van de Amstel')).toEqual([URI.amstel]);
+    expect(streetsIn('De hoek van Keizersgracht en Leidsestraat')).toEqual([URI.keizersgracht]);
+    expect(streetsIn('Luchtfoto van Damrak en omgeving')).toEqual([URI.damrak]);
+    // "Marken" was once the name of the Valkenburgerstraat, but in a caption it is the island.
+    expect(streetsIn('Luchtfoto van Marken en omgeving')).toEqual([]);
+    expect(streetsIn('Markt op Marken 12')).toEqual([]);
+    expect(MARKEN).toContain('valkenburgerstraat');
+    expect(streetsIn('Tentoonstelling Bronnen van de Amstel')).toEqual([URI.amstel]);
+    // A house number says it is an address after all.
+    expect(findPlaces('Het pand Hoek van Amstel 51', lists)).toEqual([{ streetUri: URI.amstel, houseNumber: '51', matched: 'Amstel' }]);
+  });
+});
+
+describe('findPlaces: a street name inside the name of a neighbouring municipality', () => {
+  const AMSTELDIJK = 'https://adamlink.nl/geo/street/amsteldijk/137';
+  const lists = {
+    streets: makeStreets([...STREETS, street({ uri: AMSTELDIJK, name: 'Amsteldijk', since: 1874, lines: [[[4.9040, 52.3587], [4.9139, 52.3224]]] })]),
+    buildings: makeBuildings(BUILDINGS),
+  };
+
+  it('does not read Nieuwer-Amstel or Ouder-Amstel as the street Amstel', () => {
+    expect(findPlaces('Plattegrond van de gemeente Nieuwer-Amstel', lists)).toEqual([]);
+    expect(findPlaces('Laatste raadszitting van de gemeente Nieuwer Amstel', lists)).toEqual([]);
+    expect(findPlaces('Beschadigde schoorsteen van een chemische fabriek te Ouder-Amstel', lists)).toEqual([]);
+    expect(findPlaces('Gezicht op een brand bij een pakhuis bij de Ouder-Amstel', lists)).toEqual([]);
+  });
+
+  it('does not call the name doubtful either: it is no street at all', () => {
+    expect(findPlacesWithDoubts('Spotprent op de gemeentegrenzen van Nieuwer-Amstel', lists)).toEqual({ matches: [], doubtful: [], areas: [] });
+  });
+
+  it('still finds the streets that are named next to Nieuwer-Amstel: most of it is Amsterdam today', () => {
+    // The town hall of Nieuwer-Amstel stood at Amsteldijk 67, in today's Amsterdam.
+    expect(findPlaces('Het raadhuis van Nieuwer-Amstel, Amsteldijk 67', lists)).toEqual([{ streetUri: AMSTELDIJK, houseNumber: '67', matched: 'Amsteldijk' }]);
+    expect(findPlaces('De Amstel bij de grens met Nieuwer-Amstel', lists)).toEqual([{ streetUri: URI.amstel, matched: 'Amstel' }]);
+    expect(findPlaces('Gezicht op de Amstel', lists)).toEqual([{ streetUri: URI.amstel, matched: 'Amstel' }]);
+    expect(isOtherTown('Nieuwer-Amstel')).toBe(false);
+  });
+
+  it('takes Ouder-Amstel for another town: a name near it is a street or building of that town', () => {
+    // Ouder-Amstel is the municipality of Ouderkerk and Duivendrecht, to this day.
+    expect(findPlaces('Boerderij de Haeg, Amsteldijk 1, Gemeente Ouder-Amstel', lists)).toEqual([]);
+    expect(findPlaces('De Amstel in de gemeente Ouder-Amstel. Rechts op de achtergrond de Westerkerk', lists)).toEqual([]);
+    expect(findPlacesWithDoubts('Amsteldijk, gemeente Ouder Amstel', lists)).toEqual({ matches: [], doubtful: [], areas: [] });
+    expect(isOtherTown('Ouder-Amstel')).toBe(true);
+    expect(isOtherTown('Gemeente Ouder-Amstel')).toBe(false); // the name and nothing else
+    // far enough away the town says nothing
+    expect(findPlaces('Gemeente Ouder-Amstel. Een van de vele molens die in de loop van de negentiende eeuw zijn afgebroken, hier nog gezien vanaf de Amsteldijk', lists)).toEqual([
+      { streetUri: AMSTELDIJK, matched: 'Amsteldijk' },
+    ]);
+  });
+});
+
+describe('findPlaces: "Stadhuis" by the years of the image (decision D4)', () => {
+  const BU = 'https://adamlink.nl/geo/building/';
+  const PALEIS = BU + 'paleis-op-de-dam/1221';
+  const PRINSENHOF = BU + 'prinsenhof/218';
+  const STOPERA = BU + 'stadhuismuziektheater/1242';
+  const lists = {
+    streets: makeStreets(STREETS),
+    buildings: makeBuildings([
+      { uri: PALEIS, name: 'Paleis op de Dam', altNames: ['Koninklijk Paleis', 'Stadhuis', 'Stadhuis op de Dam'], point: [4.8913419, 52.3731525] },
+      { uri: PRINSENHOF, name: 'Prinsenhof', point: [4.8955863, 52.3707927] },
+      { uri: STOPERA, name: 'Stadhuis-Muziektheater', altNames: ['Stopera'], point: [4.9008516, 52.3678143] },
+    ]),
+  };
+  const buildingIn = (text: string, when?: { yearFrom?: number; yearTo?: number; showsOwnTime?: boolean }) => findPlaces(text, lists, when).map((m) => m.buildingUri);
+
+  it('is the building on the Dam up to 1808', () => {
+    expect(findPlaces('Het Stadhuis bij avond', lists, { yearFrom: 1700, yearTo: 1710 })).toEqual([{ buildingUri: PALEIS, matched: 'Stadhuis' }]);
+    expect(buildingIn('Het Stadhuis', { yearFrom: 1808, yearTo: 1808 })).toEqual([PALEIS]);
+    expect(buildingIn('Het oude Stadhuis in brand', { yearFrom: 1652, yearTo: 1652 })).toEqual([PALEIS]);
+  });
+
+  it('is the Prinsenhof from 1808 to 1988', () => {
+    expect(buildingIn('Trouwerij op het Stadhuis', { yearFrom: 1935, yearTo: 1935 })).toEqual([PRINSENHOF]);
+    expect(buildingIn('Het Stadhuis', { yearFrom: 1809, yearTo: 1988 })).toEqual([PRINSENHOF]);
+  });
+
+  it('is the building at the Amstel after 1988', () => {
+    expect(buildingIn('Demonstratie voor het Stadhuis', { yearFrom: 1995, yearTo: 1995 })).toEqual([STOPERA]);
+    expect(buildingIn('Het Stadhuis', { yearFrom: 1989, yearTo: 2001 })).toEqual([STOPERA]);
+  });
+
+  it('is no match without a year or with years on both sides of a move', () => {
+    expect(buildingIn('Het Stadhuis')).toEqual([]);
+    expect(buildingIn('Het Stadhuis', { yearFrom: 1790, yearTo: 1820 })).toEqual([]);
+    expect(buildingIn('Het Stadhuis', { yearFrom: 1980, yearTo: 1995 })).toEqual([]);
+    expect(findPlacesWithDoubts('Het Stadhuis', lists).doubtful).toEqual(['Stadhuis']);
+  });
+
+  it('reads the years written behind the name before the years of the image', () => {
+    // A print of 1900 of the town hall of 1655-1808.
+    expect(buildingIn('Stadhuis van Amsterdam (1655-1808)', { yearFrom: 1900, yearTo: 1900 })).toEqual([PALEIS]);
+    expect(buildingIn('Stadhuis (14e eeuw-1652)')).toEqual([PALEIS]);
+  });
+
+  it('leaves the longer names as they are', () => {
+    expect(buildingIn('Het Stadhuis op de Dam', { yearFrom: 1935, yearTo: 1935 })).toEqual([PALEIS]);
+    expect(buildingIn('Het Stadhuis-Muziektheater', { yearFrom: 1986, yearTo: 1986 })).toEqual([STOPERA]);
+  });
+
+  it('does not go by the year of a print or drawing made after 1808: it may show the town hall of an earlier time', () => {
+    // Real titles. The first is a print of 1816 of something that happened in 1806, on the Dam.
+    const madeIn = (year: number) => ({ yearFrom: year, yearTo: year, showsOwnTime: false });
+    expect(buildingIn('Overbrengen der Zegetekenen op het Stadhuis te Amsterdam den 1. Aug. 1806', madeIn(1816))).toEqual([]);
+    expect(buildingIn('De Zeevischmarkt en afslag naar het Stadhuis te zien', { yearFrom: 1890, yearTo: 1910, showsOwnTime: false })).toEqual([]);
+    expect(buildingIn('Uurwerk van het voormalig Stadhuis van Amsterdam', madeIn(1938))).toEqual([]);
+    expect(findPlacesWithDoubts('Brand van het Stadhuis', lists, madeIn(1995)).doubtful).toEqual(['Stadhuis']);
+  });
+
+  it('still puts a print or drawing made up to 1808 on the Dam, and reads the years written behind the name', () => {
+    expect(buildingIn('Het Stadhuis bij avond', { yearFrom: 1700, yearTo: 1710, showsOwnTime: false })).toEqual([PALEIS]);
+    expect(buildingIn('Stadhuis van Amsterdam (1655-1808)', { yearFrom: 1900, yearTo: 1900, showsOwnTime: false })).toEqual([PALEIS]);
+  });
+
+  it('goes by the year of a photograph, which shows its own time', () => {
+    expect(buildingIn('Ontvangst op Stadhuis', { yearFrom: 1953, yearTo: 1953, showsOwnTime: true })).toEqual([PRINSENHOF]);
+    expect(buildingIn('Demonstratie voor het Stadhuis', { yearFrom: 1995, yearTo: 1995, showsOwnTime: true })).toEqual([STOPERA]);
   });
 });
 
@@ -222,41 +508,113 @@ describe('findPlaces: a name carried by several streets', () => {
     expect(findPlaces('Lange Kerkstraat', { streets, buildings: makeBuildings([]) })).toEqual([]);
   });
 
-  describe('when one of them lies in Weesp', () => {
-    // Weesp is one of the other towns, but its streets are in the street list: their register numbers start with 0457.
+  describe('when one of them lies in Weesp (decision D2)', () => {
+    // Weesp joined the municipality in 2022 and its streets are in the street list: their register numbers start with 0457.
     const amsterdam = street({ uri: 'u:a', name: 'Herengracht', since: 1612, bagId: '0363300000003533' });
     const weesp = street({ uri: 'u:w', name: 'Herengracht', since: 1650, bagId: '0457300000000074' });
     const local = { streets: makeStreets([amsterdam, weesp]), buildings: makeBuildings([]) };
 
-    it('takes the street of Amsterdam', () => {
+    it('takes the street of Amsterdam when the text does not name Weesp', () => {
       expect(findPlaces('Herengracht 502', local, 1900)).toEqual([{ streetUri: 'u:a', houseNumber: '502', matched: 'Herengracht' }]);
       expect(findPlaces('De Herengracht bij avond', local)).toEqual([{ streetUri: 'u:a', matched: 'Herengracht' }]);
       expect(findPlacesWithDoubts('Herengracht', local, 1900).doubtful).toEqual([]);
-    });
-
-    it('still takes the one street that existed in the year, also when that is the street in Weesp', () => {
-      const gone = street({ uri: 'u:gone', name: 'Nieuwstraat', until: 1870, bagId: '0363300000009999' });
-      const there = street({ uri: 'u:there', name: 'Nieuwstraat', since: 1462, bagId: '0457300000000138' });
-      const streets = makeStreets([gone, there]);
-      expect(findPlaces('Nieuwstraat', { streets, buildings: makeBuildings([]) }, 1900).map((m) => m.streetUri)).toEqual(['u:there']);
       expect(findPlaces('Herengracht', local, 1640).map((m) => m.streetUri)).toEqual(['u:a']);
     });
 
-    it('is no match when two streets of Amsterdam carry the name as well', () => {
-      const other = street({ uri: 'u:b', name: 'Tussen Kadijken', altNames: ['Herengracht'], since: 1662, bagId: '0363300000005163' });
-      const streets = makeStreets([amsterdam, other, weesp]);
-      expect(findPlacesWithDoubts('Herengracht', { streets, buildings: makeBuildings([]) }, 1900)).toEqual({ matches: [], doubtful: ['Herengracht'] });
+    it('takes the street of Weesp when the text names Weesp', () => {
+      expect(findPlaces('Herengracht te Weesp', local, 1900)).toEqual([{ streetUri: 'u:w', matched: 'Herengracht' }]);
+      expect(findPlaces('Weesp, Herengracht 12', local, 1900)).toEqual([{ streetUri: 'u:w', houseNumber: '12', matched: 'Herengracht' }]);
     });
 
-    it('is no match when both streets lie in Weesp, or when the caption names Weesp', () => {
+    it('never takes a street of Weesp for a text that does not name Weesp', () => {
+      // the street of Amsterdam is gone, the one in Weesp is the only one left in 1900: still no match
+      const gone = street({ uri: 'u:gone', name: 'Nieuwstraat', until: 1870, bagId: '0363300000009999' });
+      const there = street({ uri: 'u:there', name: 'Nieuwstraat', since: 1462, bagId: '0457300000000138' });
+      const two = { streets: makeStreets([gone, there]), buildings: makeBuildings([]) };
+      expect(findPlaces('Nieuwstraat', two, 1900)).toEqual([]);
+      expect(findPlaces('Nieuwstraat te Weesp', two, 1900).map((m) => m.streetUri)).toEqual(['u:there']);
+      // a name that only a street in Weesp carries
+      const only = { streets: makeStreets([street({ uri: 'u:slijk', name: 'Slijkstraat', bagId: '0457300000000171' })]), buildings: makeBuildings([]) };
+      expect(findPlaces('Slijkstraat 4', only, 1900)).toEqual([]);
+      expect(findPlaces('Slijkstraat 4, Weesp', only, 1900)).toEqual([{ streetUri: 'u:slijk', houseNumber: '4', matched: 'Slijkstraat' }]);
+    });
+
+    it('keeps a street of Amsterdam away from a text about Weesp', () => {
+      const amsterdamOnly = { streets: makeStreets([street({ uri: 'u:k', name: 'Keizersgracht', bagId: '0363300000004136' })]), buildings: makeBuildings([]) };
+      expect(findPlaces('Keizersgracht te Weesp', amsterdamOnly, 1900)).toEqual([]);
+    });
+
+    it('is no match when both streets lie in Weesp and the text names Weesp', () => {
       const second = street({ uri: 'u:w2', name: 'Herengracht', bagId: '0457300000000999' });
-      expect(findPlaces('Herengracht', { streets: makeStreets([weesp, second]), buildings: makeBuildings([]) }, 1900)).toEqual([]);
-      expect(findPlaces('Herengracht te Weesp', local, 1900)).toEqual([]);
+      const two = { streets: makeStreets([weesp, second]), buildings: makeBuildings([]) };
+      expect(findPlaces('Herengracht', two, 1900)).toEqual([]);
+      expect(findPlacesWithDoubts('Herengracht te Weesp', two, 1900)).toEqual({ matches: [], doubtful: ['Herengracht'], areas: [] });
     });
 
     it('does not take a street without a register number for a street in Weesp', () => {
       const unknown = street({ uri: 'u:x', name: 'Herengracht' });
       expect(findPlaces('Herengracht', { streets: makeStreets([amsterdam, unknown]), buildings: makeBuildings([]) }, 1900)).toEqual([]);
+    });
+  });
+
+  describe('when one street has the name now and others had it once (decision D2)', () => {
+    // The real carriers of "Kerkstraat" in the street list.
+    const kerkstraat = street({ uri: 'https://adamlink.nl/geo/street/kerkstraat/2355', name: 'Kerkstraat', altNames: ['Kerkstr.', 'Kerckstraet'], since: 1658, bagId: '0363300000003990' });
+    const willibrordus = street({ uri: 'https://adamlink.nl/geo/street/sint-willibrordusstraat/4115', name: 'Sint Willibrordusstraat', altNames: ['Hoedemakerskade', 'Kerkstraat'], since: 1890, bagId: '0363300000005023' });
+    const kadijken = street({ uri: 'https://adamlink.nl/geo/street/tussen-kadijken/4536', name: 'Tussen Kadijken', altNames: ['Korte Kerkstraat', 'Kerkstraat'], since: 1662, bagId: '0363300000005163' });
+    const weesp = street({ uri: 'https://adamlink.nl/geo/street/kerkstraat/9036', name: 'Kerkstraat', since: 1650, bagId: '0457300000000097' });
+    const streets = makeStreets([kerkstraat, willibrordus, kadijken, weesp]);
+    // Tussen Kadijken was called Kerkstraat until 1870 at the latest; for the other street the list gives no year.
+    const nameUntil = (uri: string, name: string): number | undefined => (uri === kadijken.uri && name === 'kerkstraat' ? 1870 : undefined);
+    const local = { streets, buildings: makeBuildings([]), nameUntil };
+
+    it('finds Kerkstraat', () => {
+      expect(findPlaces('Kerkstraat 331', local, 1950)).toEqual([{ streetUri: kerkstraat.uri, houseNumber: '331', matched: 'Kerkstraat' }]);
+      expect(findPlaces('Kerkstraat te Amsterdam', local, 1900).map((m) => m.streetUri)).toEqual([kerkstraat.uri]);
+      expect(findPlacesWithDoubts('Gezicht in de Kerkstraat', local, 1925).doubtful).toEqual([]);
+    });
+
+    it('finds Kerkstraat for an image without a year', () => {
+      expect(findPlaces('Kerkstraat', local).map((m) => m.streetUri)).toEqual([kerkstraat.uri]);
+    });
+
+    it('finds Kerkstraat without knowing when the other streets lost the name', () => {
+      expect(findPlaces('Kerkstraat', { streets, buildings: makeBuildings([]) }, 1860).map((m) => m.streetUri)).toEqual([kerkstraat.uri]);
+    });
+
+    it('cannot tell when the years of the image end before the other street lost the name', () => {
+      expect(findPlacesWithDoubts('Kerkstraat', local, { yearFrom: 1840, yearTo: 1860 })).toEqual({ matches: [], doubtful: ['Kerkstraat'], areas: [] });
+      expect(findPlaces('Kerkstraat', local, { yearFrom: 1869, yearTo: 1869 })).toEqual([]);
+    });
+
+    it('takes the street with the name when the years of the image end in or after the year the other lost it', () => {
+      expect(findPlaces('Kerkstraat', local, { yearFrom: 1870, yearTo: 1870 }).map((m) => m.streetUri)).toEqual([kerkstraat.uri]);
+      expect(findPlaces('Kerkstraat', local, { yearFrom: 1860, yearTo: 1880 }).map((m) => m.streetUri)).toEqual([kerkstraat.uri]);
+    });
+
+    it('takes the street of Weesp when the text names Weesp', () => {
+      expect(findPlaces('Kerkstraat te Weesp', local, 1950).map((m) => m.streetUri)).toEqual([weesp.uri]);
+    });
+
+    it('still cannot tell two streets that both have the name now', () => {
+      // The real carriers of "Middenweg" that existed in 1900.
+      const middenweg = makeStreets([
+        street({ uri: 'https://adamlink.nl/geo/street/middenweg/2976', name: 'Middenweg', since: 1629, bagId: '0363300000004332' }),
+        street({ uri: 'https://adamlink.nl/geo/street/middenweg/8164', name: 'Middenweg', since: 1874, until: 1919 }),
+        street({ uri: 'https://adamlink.nl/geo/street/sloterdijkermeerweg/5830', name: 'Sloterdijkermeerweg', altNames: ['Middenweg'], since: 1644, until: 1956 }),
+      ]);
+      const idxM = { streets: middenweg, buildings: makeBuildings([]) };
+      expect(findPlacesWithDoubts('Middenweg 72', idxM, 1900)).toEqual({ matches: [], doubtful: ['Middenweg'], areas: [] });
+      // in 1990 only one of them is left, and the other name of the Sloterdijkermeerweg is gone with it
+      expect(findPlaces('Middenweg 72', idxM, 1990)).toEqual([{ streetUri: 'https://adamlink.nl/geo/street/middenweg/2976', houseNumber: '72', matched: 'Middenweg' }]);
+    });
+
+    it('cannot tell streets that all carry the name only as another name', () => {
+      const two = makeStreets([
+        street({ uri: 'u:1', name: 'Velserweg', altNames: ['Dorpsstraat'] }),
+        street({ uri: 'u:2', name: 'Sloterweg', altNames: ['Dorpsstraat'] }),
+      ]);
+      expect(findPlaces('Dorpsstraat 12', { streets: two, buildings: makeBuildings([]) }, 1900)).toEqual([]);
     });
   });
 
@@ -379,7 +737,7 @@ describe('findPlaces: a building or just a word', () => {
       { uri: 'b:ruyter', name: 'De Ruyter', point: [4.92, 52.37] },
       { uri: 'b:pijp', name: 'Metrostation De Pijp', altNames: ['De Pijp'], point: [4.8925, 52.3540] },
       { uri: 'b:p', name: 'P', point: [4.93, 52.37] },
-      { uri: 'b:weeshuis', name: 'Burgerweeshuis', point: [4.8905, 52.3700] },
+      { uri: 'b:weeshuis', name: 'Aalmoezeniersweeshuis', point: [4.8829, 52.3656] },
       { uri: 'b:poort', name: 'Haarlemmerpoort', altNames: ['Willemspoort'], point: [4.8832, 52.3844] },
       { uri: 'b:toren', name: 'De Schreierstoren', point: [4.9021, 52.3766] },
       { uri: 'b:felix', name: 'Felix Meritis', point: [4.8843, 52.3707] },
@@ -389,7 +747,7 @@ describe('findPlaces: a building or just a word', () => {
   it('takes a one-word name for a building only when the word says what kind of building it is', () => {
     expect(findPlaces('Schild met de wapens van Amsterdam en Holland', local)).toEqual([]);
     expect(findPlaces('Intocht van de keizer, October 1811', local)).toEqual([]);
-    expect(findPlaces('Drie meisjes uit het Burgerweeshuis', local)).toEqual([{ buildingUri: 'b:weeshuis', matched: 'Burgerweeshuis' }]);
+    expect(findPlaces('Drie meisjes uit het Aalmoezeniersweeshuis', local)).toEqual([{ buildingUri: 'b:weeshuis', matched: 'Aalmoezeniersweeshuis' }]);
     expect(findPlaces('Gezicht op de Willemspoort', local)).toEqual([{ buildingUri: 'b:poort', matched: 'Willemspoort' }]);
     expect(findPlaces('Brand in de Kalenderpanden', local)).toEqual([]);
   });
@@ -478,7 +836,7 @@ describe('findPlaces: buildings', () => {
       streets: makeStreets([street({ uri: 'u:1', name: 'Rondeel' }), street({ uri: 'u:2', name: 'Rondeel' })]),
       buildings: makeBuildings([{ uri: 'b:1', name: 'Rondeel', point: [4.8930, 52.3670] }]),
     };
-    expect(findPlacesWithDoubts('Het Rondeel', local)).toEqual({ matches: [], doubtful: ['Rondeel'] });
+    expect(findPlacesWithDoubts('Het Rondeel', local)).toEqual({ matches: [], doubtful: ['Rondeel'], areas: [] });
   });
 
   it('is no match for a name carried by buildings far apart', () => {

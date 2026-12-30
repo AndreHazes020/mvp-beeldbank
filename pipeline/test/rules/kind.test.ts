@@ -51,6 +51,31 @@ describe('kindFromRijksTypes', () => {
     for (const [label, kind] of expected) expect(kindFromRijksTypes([label]), label).toBe(kind);
   });
 
+  it('maps the picture types added after the first build', () => {
+    expect(kindFromRijksTypes(['direct-klaar foto'])).toBe('photo');
+    expect(kindFromRijksTypes(['kostuumprent'])).toBe('print');
+    expect(kindFromRijksTypes(['titelprent'])).toBe('print');
+    expect(kindFromRijksTypes(['ontwerptekening'])).toBe('drawing');
+    expect(kindFromRijksTypes(['Direct-klaar  foto'])).toBe('photo');
+  });
+
+  it('gives the added types their place in the order and next to a textual type', () => {
+    expect(kindFromRijksTypes(['titelprent', 'titelpagina'])).toBe('print');
+    expect(kindFromRijksTypes(['tekstblad', 'kostuumprent'])).toBe('print');
+    expect(kindFromRijksTypes(['prent', 'direct-klaar foto'])).toBe('photo');
+    // A design drawing of a map or a print is a drawing: drawing comes before map and print.
+    expect(kindFromRijksTypes(['kaart', 'ontwerptekening'])).toBe('drawing');
+    expect(kindFromRijksTypes(['prent', 'ontwerptekening'])).toBe('drawing');
+    expect(kindFromRijksTypes(['titelprent', 'kaart'])).toBe('map');
+  });
+
+  it('still wants the whole label for the added types', () => {
+    expect(kindFromRijksTypes(['direct-klaar'])).toBeNull();
+    expect(kindFromRijksTypes(['ontwerp'])).toBeNull();
+    expect(kindFromRijksTypes(['kostuum'])).toBeNull();
+    expect(kindFromRijksTypes(['kermisprent'])).toBeNull();
+  });
+
   it('takes the first kind of the order photo, postcard, painting, drawing, map, poster, print', () => {
     expect(kindFromRijksTypes(['prentbriefkaart', 'foto'])).toBe('photo');
     expect(kindFromRijksTypes(['prent', 'prentbriefkaart', 'schilderij'])).toBe('postcard');
@@ -137,6 +162,133 @@ describe('kindFromCommons', () => {
     expect(k('Category:Portrait photographs by Jacob Olie')).toBe('photo');
     expect(k('Category:Netherlands photographs taken on 1897-03-20')).toBe('photo');
     expect(k('Postcards of Amsterdam')).toBe('postcard');
+  });
+
+  it('reads a category "Engravings / Etchings / Prints / Drawings / Paintings of ..." as the kind of the file', () => {
+    const k = (category: string) => kindFromCommons({ categories: [category], mime: jpeg });
+    expect(k('Category:Engravings of Amsterdam')).toBe('print');
+    expect(k('Category:Engravings of trees')).toBe('print');
+    expect(k('Category:Etchings of buildings in the Netherlands')).toBe('print');
+    expect(k('Category:Etchings of bridges')).toBe('print');
+    expect(k('Category:Prints of Dam Square')).toBe('print');
+    expect(k('Category:Prints of funfairs in Amsterdam')).toBe('print');
+    expect(k('Category:Drawings of Dam Square, Amsterdam')).toBe('drawing');
+    expect(k('Category:Drawings of windmills in North Holland')).toBe('drawing');
+    expect(k('Category:Drawings of the Oude Kerk, Amsterdam')).toBe('drawing');
+    expect(k('Category:Paintings of the Royal Palace of Amsterdam')).toBe('painting');
+    expect(k('Category:Paintings of canals in the Netherlands')).toBe('painting');
+    expect(k('Engravings_of_Amsterdam')).toBe('print');
+    expect(k('category:engravings of amsterdam')).toBe('print');
+  });
+
+  it('reads such a category with a century, a decade or a year in front', () => {
+    const k = (category: string) => kindFromCommons({ categories: [category], mime: jpeg });
+    expect(k('Category:17th-century engravings of Amsterdam')).toBe('print');
+    expect(k('Category:18th century etchings of the Netherlands')).toBe('print');
+    expect(k('Category:1750s etchings of Amsterdam')).toBe('print');
+    expect(k('Category:1663 engravings of Amsterdam')).toBe('print');
+    expect(k('Category:19th-century paintings of Dam Square')).toBe('painting');
+    expect(k('Category:1880s drawings of the Netherlands')).toBe('drawing');
+  });
+
+  it('lets the document type win over such a category', () => {
+    expect(
+      kindFromCommons({ documentType: 'foto', categories: ['Category:Drawings of Dam Square, Amsterdam'], mime: jpeg }),
+    ).toBe('photo');
+    expect(
+      kindFromCommons({ documentType: 'tekening', categories: ['Category:Engravings of Amsterdam'], mime: jpeg }),
+    ).toBe('drawing');
+  });
+
+  it('lets a photograph or postcard category win over such a category', () => {
+    expect(
+      kindFromCommons({
+        categories: ['Category:Paintings of the Royal Palace of Amsterdam', 'Category:Photographs by Harry Pot in Amsterdam (1951)'],
+        mime: jpeg,
+      }),
+    ).toBe('photo');
+    expect(
+      kindFromCommons({ categories: ['Category:Etchings of bridges', 'Category:Postcards of Amsterdam'], mime: jpeg }),
+    ).toBe('postcard');
+    expect(kindFromCommons({ categories: ['Category:Photographs of paintings of Amsterdam'], mime: jpeg })).toBe('photo');
+  });
+
+  it('lets a category that names the kind of file win over such a category', () => {
+    // Category sets of real archive files: drawings that are also filed under "Prints of ..." or "Paintings of ...".
+    expect(
+      kindFromCommons({ categories: ['Category:Drawings in the Stadsarchief Amsterdam', 'Category:Prints of Dam Square'], mime: jpeg }),
+    ).toBe('drawing');
+    expect(
+      kindFromCommons({
+        categories: [
+          'Category:19th-century watercolor paintings from the Netherlands',
+          'Category:Drawings by Gerrit Lamberts',
+          'Category:Drawings in the Stadsarchief Amsterdam',
+          'Category:Paintings of art collections',
+        ],
+        mime: jpeg,
+      }),
+    ).toBe('drawing');
+    expect(
+      kindFromCommons({
+        categories: ['Category:Drawings in the Stadsarchief Amsterdam', 'Category:Paintings of the Royal Palace of Amsterdam'],
+        mime: jpeg,
+      }),
+    ).toBe('drawing');
+    expect(
+      kindFromCommons({ categories: ['Category:Prints in the Stadsarchief Amsterdam', 'Category:Drawings of Dam Square, Amsterdam'], mime: jpeg }),
+    ).toBe('print');
+    expect(
+      kindFromCommons({ categories: ['Category:Etchings of bridges', 'Category:Old maps of Amsterdam'], mime: jpeg }),
+    ).toBe('map');
+    expect(
+      kindFromCommons({ categories: ['Category:Paintings of canals in the Netherlands', 'Category:Construction drawings in the Stadsarchief Amsterdam'], mime: jpeg }),
+    ).toBe('building-drawing');
+  });
+
+  it('takes drawing before painting before print when only such categories are there and they disagree', () => {
+    // A watercolour is filed under drawings and under paintings; a drawing also lands in "Prints of ...".
+    expect(
+      kindFromCommons({ categories: ['Category:Paintings of canals in the Netherlands', 'Category:Drawings of carriages'], mime: jpeg }),
+    ).toBe('drawing');
+    expect(
+      kindFromCommons({ categories: ['Category:Engravings of Amsterdam', 'Category:Drawings of Dam Square, Amsterdam'], mime: jpeg }),
+    ).toBe('drawing');
+    expect(
+      kindFromCommons({ categories: ['Category:Engravings of trees', 'Category:Paintings of canals in the Netherlands'], mime: jpeg }),
+    ).toBe('painting');
+  });
+
+  it('does not read a photographic print as a print', () => {
+    // An albumen, carbon or collodion print is a photograph on paper. The kind word has to open the name.
+    const k = (category: string) => kindFromCommons({ categories: [category], mime: jpeg });
+    expect(k('Category:Albumen prints of Rotterdam in the Rijksmuseum Amsterdam')).toBe('photo');
+    expect(k('Category:Hand-colored albumen prints in the Rijksmuseum Amsterdam')).toBe('photo');
+    expect(k('Category:Carbon prints in the Rijksmuseum Amsterdam')).toBe('photo');
+    expect(k('Category:Collodion prints of the Netherlands')).toBe('photo');
+    expect(k('Category:Amsterdam on photochrome prints')).toBe('photo');
+  });
+
+  it('does not read the other forms of such a category', () => {
+    const k = (category: string) => kindFromCommons({ categories: [category], mime: jpeg });
+    // Who made it, where it is kept, or what it shows somewhere in the name: these say less.
+    expect(k('Category:Engravings by Cornelis Bogerts')).toBe('photo');
+    expect(k('Category:Prints by Abraham Rademaker')).toBe('photo');
+    expect(k('Category:Paintings in the Rijksmuseum Amsterdam')).toBe('photo');
+    expect(k('Category:18th-century engravings')).toBe('photo');
+    expect(k('Category:Horses in veduta engravings')).toBe('photo');
+    expect(k('Category:Wilhelmina of Prussia, Princess of Orange in engravings')).toBe('photo');
+    expect(k('Category:Engravings after 18th-century portrait paintings of men')).toBe('photo');
+    expect(k('Category:Architectural drawings of Sint-Nicolaaskerk (Amsterdam)')).toBe('photo');
+    expect(k('Category:Exhibitions of paintings of the Netherlands')).toBe('photo');
+    // Two kinds in one name: no answer.
+    expect(k('Category:Drawings and prints of traditional clothing of North Holland')).toBe('photo');
+    // A word that only contains the kind.
+    expect(k('Category:Fingerprints of suspects')).toBe('photo');
+    expect(k('Category:Blueprints of ships')).toBe('photo');
+    // "of" has to be a word of its own, with something after it.
+    expect(k('Category:Drawings office')).toBe('photo');
+    expect(k('Category:Prints of')).toBe('photo');
   });
 
   it('uses an unknown document type no further than the categories', () => {

@@ -270,8 +270,17 @@ describe('placeRecord: buildings and Wikidata (step 4)', () => {
 
   it('accepts the item written as an address', () => {
     const coords = new Map<string, [number, number]>([['Q2059157', [4.8997, 52.3791]]]);
-    const r = record({ title: 'Gezicht op een station', source: 'rijksmuseum' }, [{ type: 'wikidata', qid: 'http://www.wikidata.org/entity/Q2059157' }]);
+    const r = record({ title: 'Gezicht op een station', source: 'rijksmuseum' }, [{ type: 'wikidata', qid: 'http://www.wikidata.org/entity/Q2059157', label: 'Station Amsterdam Centraal' }]);
     expect(placeRecord(r, ctx(makeGeocoder(), coords)).placement).toMatchObject({ method: 'coords' });
+  });
+
+  it('gives an item without a name area precision: nothing says it is a building (decision D8)', () => {
+    const coords = new Map<string, [number, number]>([['Q2059157', [4.8997, 52.3791]]]);
+    const r = record({ title: 'Gezicht op een station', source: 'rijksmuseum' }, [{ type: 'wikidata', qid: 'http://www.wikidata.org/entity/Q2059157' }]);
+    expect(placeRecord(r, ctx(makeGeocoder(), coords))).toEqual({
+      placement: { precision: 'area', method: 'area', lon: 4.8997, lat: 52.3791, streetUris: [], areaKey: 'wd:Q2059157', areaName: 'Q2059157' },
+      why: 'wikidata area',
+    });
   });
 
   it('treats a Wikidata item that is a street as a street, also when coordinates are known for it', () => {
@@ -340,7 +349,7 @@ describe('placeRecord: linked streets (step 5)', () => {
 describe('placeRecord: text (step 6)', () => {
   it('keeps "Kerkstraat te Haarlem" without links off the map', () => {
     for (const source of ['rijksmuseum', 'commons-na', 'commons-other', 'saa'] as const) {
-      expect(placeRecord(record({ title: 'Kerkstraat te Haarlem', source }), ctx())).toEqual({ why: 'no place' });
+      expect(placeRecord(record({ title: 'Kerkstraat te Haarlem', source }), ctx())).toEqual({ why: 'other town' });
     }
   });
 

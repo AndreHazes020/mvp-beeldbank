@@ -11,11 +11,34 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { ImageRecord, SaleBlock, Settings, SizeCode } from '../schema.ts';
+import { yearsWithoutTypingError } from './dates.ts';
 
 const HAND_CHECKED_FILE = fileURLToPath(new URL('./hand-checked.txt', import.meta.url));
 
-/** A photo or postcard dated in this year or later is sold only from the hand-checked list (rule 13). */
+/**
+ * An image dated in this year or later is sold only from the hand-checked list (rule 13). So is
+ * a photo or postcard without a date: nothing shows that it is older.
+ *
+ * Rule 13 names photos. After the audit of the real output the check on the year holds for every
+ * kind: posters of 1991 and prints of 1950 were for sale. Holding them back is the careful side
+ * until the team lead decides; the list lifts the block one image at a time.
+ */
 export const FIRST_YEAR_TO_CHECK = 1946;
+
+/**
+ * The year of the first photographs. A photo or postcard whose last year lies before it is dated
+ * by what it shows (a painting of 1667), or by a typing error: when the photo itself was made is
+ * not known, so the year proves nothing for the sale. The image keeps its years on the time bar.
+ */
+export const FIRST_YEAR_OF_PHOTOGRAPHY = 1839;
+
+/** Copyright ends 70 years after the death of the maker, on the first of January after that. */
+export const YEARS_AFTER_DEATH = 70;
+
+/** The last death year of a maker whose work is free in `year`: 1955 in 2026, 1958 in 2029. */
+export function lastFreeDeathYear(year: number): number {
+  return year - YEARS_AFTER_DEATH - 1;
+}
 
 export interface ClassifyContext {
   settings: Settings;
@@ -27,6 +50,8 @@ export interface ClassifyContext {
   handChecked: Set<string>;
   /** True when a Commons file was joined to this archive record (picture and rights are the file's). */
   joinedCommons: boolean;
+  /** The year the index is built in, for the 70 years after the death of the maker. Left out: this year. */
+  buildYear?: number;
 }
 
 export interface Classification {
@@ -45,7 +70,10 @@ function hasText(value: unknown): boolean {
  *
  * - Open collection = source `rijksmuseum`, any `commons-*`, or a record joined to a Commons file.
  * - Open collection and open rights: group 1. It is for sale unless a block applies: no print file,
- *   no size sharp enough, sensitive, or a photo or postcard from 1946 on that is not hand-checked.
+ *   no size sharp enough, sensitive, an image that is not hand-checked and is dated 1946 or later
+ *   (a photo or postcard also when it is not dated at all, or only by a year before photography;
+ *   all give the block `after-1945-unchecked`), or a maker who by the record's own death year
+ *   died less than 70 years ago and whose image is not hand-checked (`maker-rights`).
  * - The setting "archive photos for sale" off moves the Commons copies of archive images (joined
  *   records, and `commons-saa` files that found no archive record) from group 1 to group 2.
  * - An archive record with the mark and no Commons file: group 2. It has no open print file.
@@ -74,15 +102,25 @@ export function classify(r: ImageRecord, ctx: ClassifyContext): Classification {
   if (!hasText(r.printUrl)) blocks.push('no-print-file');
   if (ctx.sizes.length === 0) blocks.push('not-sharp');
   if (ctx.sensitive) blocks.push('sensitive');
-  const lastYear = r.yearTo ?? r.yearFrom;
-  if (
-    (r.kind === 'photo' || r.kind === 'postcard') &&
-    lastYear !== undefined &&
-    lastYear >= FIRST_YEAR_TO_CHECK &&
-    !ctx.handChecked.has(r.id)
-  ) {
-    blocks.push('after-1945-unchecked');
-  }
+  // A photo or postcard needs a year that shows it is from before 1946. Dated later, or not dated
+  // at all, it waits for the check by hand. A year that is a typing error (1069 on a photo) is no date.
+  // Every year the record carries has to lie before 1946: years the wrong way round (1960 to 1930)
+  // or one end that is no number show nothing.
+  const years = yearsWithoutTypingError(r.kind, r);
+  const given = [years.yearFrom, years.yearTo].filter((year) => year !== undefined);
+  const shownOlder = given.length > 0 && given.every((year) => typeof year === 'number' && year < FIRST_YEAR_TO_CHECK);
+  const checked = ctx.handChecked.has(r.id);
+  const isPhoto = r.kind === 'photo' || r.kind === 'postcard';
+  // The years of a photo that all lie before photography are the years of what it shows.
+  const fromBeforePhotos = isPhoto && typeof years.yearTo === 'number' && years.yearTo < FIRST_YEAR_OF_PHOTOGRAPHY;
+  // Every other kind is held back only by a year that says 1946 or later: a print without a date is left alone.
+  const datedLater = given.some((year) => typeof year === 'number' && year >= FIRST_YEAR_TO_CHECK);
+  if (!checked && (isPhoto ? !shownOlder || fromBeforePhotos : datedLater)) blocks.push('after-1945-unchecked');
+  // The source's own data on the maker goes before its public-domain mark: a death year less than
+  // 70 years back means the work is still protected. A wrong person link in the source is lifted
+  // by hand, through the same list.
+  const buildYear = ctx.buildYear ?? new Date().getFullYear();
+  if (!checked && typeof r.makerDeathYear === 'number' && r.makerDeathYear > lastFreeDeathYear(buildYear)) blocks.push('maker-rights');
   return { group: 1, forSale: blocks.length === 0, saleBlockedBy: blocks };
 }
 

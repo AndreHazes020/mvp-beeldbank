@@ -409,6 +409,73 @@ describe('archive records', () => {
     expect(r.dateText).toBeUndefined();
   });
 
+  describe('a year before 1400 on a photo or postcard is a typing error', () => {
+    const SEM = 'http://semanticweb.cs.vu.nl/2009/11/sem/';
+    const XSD_DATE = '^^<http://www.w3.org/2001/XMLSchema#date>';
+    const AAT = 'http://vocab.getty.edu/aat/';
+    const PHOTO = '300046300';
+    const POSTCARD = '300026819';
+    const PRINT = '300041273';
+    const none: ArchiveExtra = { images: new Map(), hisgis: new Map(), persons: new Map() };
+
+    const one = async (type: string, begin: string, end: string, extra: ArchiveExtra = none): Promise<ImageRecord> => {
+      const lines = [
+        `<${A}X20> <${DC}identifier> "X20" .`,
+        `<${A}X20> <${DC}title> "Dam" .`,
+        `<${A}X20> <${DC}type> <${AAT}${type}> .`,
+        `<${A}X20> <${SEM}hasBeginTimeStamp> "${begin}"${XSD_DATE} .`,
+        `<${A}X20> <${SEM}hasEndTimeStamp> "${end}"${XSD_DATE} .`,
+      ];
+      const [r] = await collect(recordsFromTriples(linesOf(lines), extra));
+      return r;
+    };
+
+    it('leaves the photo undated and keeps the wording of the source', async () => {
+      // the three such records of the exports: 012000003762, B00000036753 and (monuments set) BMAB00008000026_002
+      for (const [begin, end, dateText] of [
+        ['1069-07-01', '1069-07-31', '1069-07-01/1069-07-31'],
+        ['1085-04-24', '1085-04-24', '1085-04-24'],
+        ['1190-01-01', '1190-12-31', '1190-01-01/1190-12-31'],
+      ]) {
+        const r = await one(PHOTO, begin, end);
+        expect(r.kind).toBe('photo');
+        expect('yearFrom' in r, dateText).toBe(false);
+        expect('yearTo' in r, dateText).toBe(false);
+        expect(r.dateText).toBe(dateText);
+      }
+    });
+
+    it('does the same for a postcard and for the monuments set', async () => {
+      const card = await one(POSTCARD, '1190-01-01', '1190-12-31');
+      expect(card.kind).toBe('postcard');
+      expect(card.yearFrom).toBeUndefined();
+      expect(card.yearTo).toBeUndefined();
+      expect(card.dateText).toBe('1190-01-01/1190-12-31');
+      const monument = await one(PHOTO, '1190-01-01', '1190-12-31', { ...none, source: 'saa-monuments' });
+      expect(monument.id).toBe('saa-monuments:X20');
+      expect(monument.yearFrom).toBeUndefined();
+      expect(monument.dateText).toBe('1190-01-01/1190-12-31');
+    });
+
+    it('is undated too when only one of the two years is that early', async () => {
+      const r = await one(PHOTO, '1190-01-01', '1990-12-31');
+      expect(r.yearFrom).toBeUndefined();
+      expect(r.yearTo).toBeUndefined();
+      expect(r.dateText).toBe('1190-01-01/1990-12-31');
+      // a placeholder begin next to an early end: the placeholder is never shown, the early year is no year
+      const half = await one(PHOTO, '4712-01-01', '1190-12-31');
+      expect(half.yearFrom).toBeUndefined();
+      expect(half.yearTo).toBeUndefined();
+      expect(half.dateText).toBe('1190-12-31');
+    });
+
+    it('keeps the year 1400 and later on a photo, and an early year on a print', async () => {
+      expect(await one(PHOTO, '1400-01-01', '1400-12-31')).toMatchObject({ yearFrom: 1400, yearTo: 1400 });
+      expect(await one(PHOTO, '1839-01-01', '1845-12-31')).toMatchObject({ yearFrom: 1839, yearTo: 1845 });
+      expect(await one(PRINT, '1190-01-01', '1190-12-31')).toMatchObject({ kind: 'print', yearFrom: 1190, yearTo: 1190, dateText: '1190-01-01/1190-12-31' });
+    });
+  });
+
   it('keeps the image number as text, leading zeros included', async () => {
     const r = (await archiveRecords('saa-beeldbank-samples')).get('010005000555')!;
     expect(r.sourceId).toBe('010005000555');
@@ -603,22 +670,51 @@ describe('archive records: the monuments set', () => {
     expect(first.thumbUrl).toBeUndefined();
     expect(first.rightsOpen).toBe(false);
     expect(first.credit).toBe('Stadsarchief Amsterdam, Collectie Bureau Monumentenzorg: negatiefvellen');
-    expect(first.yearFrom).toBe(1900);
-    expect(first.yearTo).toBe(1995);
   });
 
-  it('takes the widest range when a record has two begin and two end dates', async () => {
+  it('takes the dates 1 January 1900 to 31 December 1995 for "not known": no years, the wording is kept', async () => {
+    // 15,754 of the 41,733 records of this set carry exactly this pair, and no other range in the
+    // set is wider than 50 years. The dated records are nearly all from 1950 or later.
+    const records = await collect(recordsFromTriples(readLines(fixture('saa-monuments')), none));
+    const [first] = records;
+    expect('yearFrom' in first).toBe(false);
+    expect('yearTo' in first).toBe(false);
+    expect(first.dateText).toBe('1900-01-01/1995-12-31');
+  });
+
+  it('uses the other dates of a record that carries this pair next to a real date', async () => {
     const records = await collect(recordsFromTriples(readLines(fixture('saa-monuments')), none));
     const r = records[1];
-    expect(r.yearFrom).toBe(1900);
-    expect(r.yearTo).toBe(1995);
-    expect(r.dateText).toBe('1900-01-01/1995-12-31');
+    expect(r.yearFrom).toBe(1993);
+    expect(r.yearTo).toBe(1993);
+    expect(r.dateText).toBe('1993-01-01/1993-12-31');
     expect(hintsOfType(r, 'adamlink-building')).toHaveLength(1);
+  });
+
+  it('keeps a range that only shares one of the two dates, and the same pair in the main set', async () => {
+    const A = 'http://beeldbank.amsterdam.nl/afbeelding/';
+    const SEM = 'http://semanticweb.cs.vu.nl/2009/11/sem/';
+    const DATE = '^^<http://www.w3.org/2001/XMLSchema#date>';
+    const lines = (begin: string, end: string): string[] => [
+      `<${A}X30> <http://purl.org/dc/elements/1.1/title> "Singel 100" .`,
+      `<${A}X30> <${SEM}hasBeginTimeStamp> "${begin}"${DATE} .`,
+      `<${A}X30> <${SEM}hasEndTimeStamp> "${end}"${DATE} .`,
+    ];
+    const monuments: ArchiveExtra = { ...none, source: 'saa-monuments' };
+    const [halfA] = await collect(recordsFromTriples(linesOf(lines('1900-01-01', '1910-12-31')), monuments));
+    expect([halfA.yearFrom, halfA.yearTo]).toEqual([1900, 1910]);
+    const [halfB] = await collect(recordsFromTriples(linesOf(lines('1980-01-01', '1995-12-31')), monuments));
+    expect([halfB.yearFrom, halfB.yearTo]).toEqual([1980, 1995]);
+    const [filler] = await collect(recordsFromTriples(linesOf(lines('1900-01-01', '1995-12-31')), monuments));
+    expect([filler.yearFrom, filler.yearTo]).toEqual([undefined, undefined]);
+    const [mainSet] = await collect(recordsFromTriples(linesOf(lines('1900-01-01', '1995-12-31')), { ...none, source: 'saa' }));
+    expect([mainSet.yearFrom, mainSet.yearTo]).toEqual([1900, 1995]);
   });
 
   it('can be told the source', async () => {
     const records = await collect(recordsFromTriples(readLines(fixture('saa-monuments')), { ...none, source: 'saa' }));
     expect(records[0].id).toBe('saa:BMAB00001000001_001');
+    expect([records[0].yearFrom, records[0].yearTo]).toEqual([1900, 1995]);
   });
 });
 
@@ -642,13 +738,15 @@ describe('other collections', () => {
         rightsOpen: false,
         credit: 'Amsterdam Museum',
         recordUrl: 'http://hdl.handle.net/11259/collection.2688',
-        thumbUrl: 'http://amasp.adlibhosting.com/wwwopacx_images/wwwopac.ashx?command=getcontent&server=images&value=S_A_24771_000.jpg',
+        // no thumbUrl: the museum's picture address is http, and only an https address is stored
         placeHints: [
           { type: 'adamlink-street', uri: 'https://adamlink.nl/geo/street/houtewael/6121' },
           { type: 'text', field: 'title', text: 'Houtewael bij Amsterdam' },
         ],
       } satisfies ImageRecord,
     ]);
+    expect('thumbUrl' in records[0]).toBe(false);
+    expect(JSON.stringify(records[0])).not.toContain('adlibhosting');
   });
 
   it('names a maker "after" someone with that word, without the year of death', async () => {
@@ -697,7 +795,8 @@ describe('other collections', () => {
     expect(r.rightsRaw).toBe('pictoright');
     expect(r.rightsOpen).toBe(false);
     expect(r.makers).toEqual([]); // the maker is an address without a name in the graphs read
-    expect(r.thumbUrl).toBe('http://hdl.handle.net/10622/30051001362414?locatt=view:level3');
+    expect('thumbUrl' in r).toBe(false); // its picture address is http://hdl.handle.net/10622/...: not https, not stored
+    expect(JSON.stringify(r)).not.toContain('hdl.handle.net/10622');
     expect(r.placeHints).toEqual([
       { type: 'adamlink-street', uri: 'https://adamlink.nl/geo/street/westermarkt/4962' },
       { type: 'text', field: 'place-label', text: 'Amsterdam. (Netherlands)' },
@@ -791,6 +890,187 @@ describe('other collections', () => {
     expect(three.title).toBe('');
     expect(three.placeHints).toEqual([{ type: 'adamlink-street', uri: 'https://adamlink.nl/geo/street/dam/903' }]);
   });
+
+  describe('kind', () => {
+    const AAT = 'http://vocab.getty.edu/aat/';
+    const STREET = '<http://purl.org/dc/terms/spatial> <https://adamlink.nl/geo/street/dam/903> .';
+    /** One record with these type values, in this order: a number is a type address, anything else a type text. */
+    const kindOf = async (source: 'adamnet-am' | 'adamnet-nha' | 'adamnet-iisg', types: string[], title = 'Dam'): Promise<string> => {
+      const item = { 'adamnet-am': 'http://hdl.handle.net/11259/collection.7', 'adamnet-nha': 'https://hdl.handle.net/21.12102/7', 'adamnet-iisg': 'https://iisg.amsterdam/id/item/7' }[source];
+      const lines = [
+        `<${item}> <${DC}title> "${title}" .`,
+        ...types.map((t) => `<${item}> <${DC}type> ${/^\d+$/.test(t) ? `<${AAT}${t}>` : `"${t}"`} .`),
+        `<${item}> ${STREET}`,
+      ];
+      const [r] = await collect(otherRecordsFromTriples(linesOf(lines), source, { persons: new Map() }));
+      return r.kind;
+    };
+
+    it('calls an Amsterdam Museum record of type 300177435 a painting', async () => {
+      // as in the export: collection.101522, and nine ceiling paintings with a type text next to the address
+      expect(await kindOf('adamnet-am', ['300177435'], 'Spuistraat, ter hoogte van nr. 248')).toBe('painting');
+      expect(await kindOf('adamnet-am', ['300177435', 'plafondschildering'])).toBe('painting');
+      expect(await kindOf('adamnet-am', ['300121995', '300177435'])).toBe('painting');
+    });
+
+    it('calls a stereo card a photo', async () => {
+      // as in the export: collection.74574 (24 records have these two types, 71 the photo type and the stereo card type)
+      expect(await kindOf('adamnet-am', ['300054225', '300162872'], 'Stereokaart voorstellende de Blauwburgwal')).toBe('photo');
+      expect(await kindOf('adamnet-am', ['300046300', '300162872'])).toBe('photo');
+      expect(await kindOf('adamnet-am', ['300162872'])).toBe('photo');
+    });
+
+    it('reads the same two types in the other collections of the copy', async () => {
+      expect(await kindOf('adamnet-iisg', ['300177435'], '[Painting.]')).toBe('painting'); // as in the export: item 1219938
+      expect(await kindOf('adamnet-nha', ['300162872'])).toBe('photo');
+    });
+
+    it('lets one of the seven types of the archive win, wherever it stands', async () => {
+      // as in the export: sixteen designs of the IISG are typed drawing and painting
+      expect(await kindOf('adamnet-iisg', ['Design.', '300033970', '300033973', '300177435'])).toBe('drawing');
+      expect(await kindOf('adamnet-am', ['300177435', '300033973'])).toBe('drawing');
+      expect(await kindOf('adamnet-am', ['300162872', '300026819'])).toBe('postcard');
+      expect(await kindOf('adamnet-nha', ['300026819', '300046300'])).toBe('postcard'); // the first of two archive types, as before
+    });
+
+    it('stays "other" for an object that is not a picture', async () => {
+      expect(await kindOf('adamnet-am', ['300046025', 'gelegenheidspenning'])).toBe('other'); // a medal
+      expect(await kindOf('adamnet-am', ['kinderservies', '300236054'])).toBe('other'); // tableware
+      expect(await kindOf('adamnet-am', ['300054225'])).toBe('other'); // "fotografie" alone says too little
+      expect(await kindOf('adamnet-am', [])).toBe('other');
+      expect(await kindOf('adamnet-am', ['3001774350'])).toBe('other'); // another number that starts the same
+    });
+  });
+
+  describe('picture address', () => {
+    const item = (n: number): string => `http://hdl.handle.net/11259/collection.${n}`;
+    const lines = (n: number, pictures: string[]): string[] => [
+      `<${item(n)}> <${DC}title> "Dam" .`,
+      `<${item(n)}> <http://purl.org/dc/terms/spatial> <https://adamlink.nl/geo/street/dam/903> .`,
+      ...pictures.map((p) => `<${item(n)}> <http://xmlns.com/foaf/0.1/depiction> <${p}> .`),
+    ];
+    const one = async (pictures: string[]): Promise<ImageRecord> => (await collect(otherRecordsFromTriples(linesOf(lines(1, pictures)), 'adamnet-am', { persons: new Map() })))[0];
+    // as in the exports
+    const MUSEUM = 'http://amasp.adlibhosting.com/wwwopacx_images/wwwopac.ashx?command=getcontent&server=images&value=1370.JPG';
+    const IISG = 'http://hdl.handle.net/10622/30051002224043?locatt=view:level3';
+
+    it('is not stored when it is not https', async () => {
+      for (const picture of [MUSEUM, IISG, 'ftp://example.org/pictures/1.jpg', 'HTTP://example.org/pictures/1.jpg']) {
+        const r = await one([picture]);
+        expect('thumbUrl' in r, picture).toBe(false);
+        expect(JSON.stringify(r)).not.toContain(picture);
+      }
+    });
+
+    it('is stored when it is https', async () => {
+      expect((await one(['https://example.org/pictures/1.jpg'])).thumbUrl).toBe('https://example.org/pictures/1.jpg');
+      expect((await one(['HTTPS://example.org/pictures/1.jpg'])).thumbUrl).toBe('HTTPS://example.org/pictures/1.jpg');
+    });
+
+    it('is the first https address when a record has several', async () => {
+      const r = await one([MUSEUM, 'https://example.org/pictures/2.jpg', 'https://example.org/pictures/3.jpg']);
+      expect(r.thumbUrl).toBe('https://example.org/pictures/2.jpg');
+    });
+
+    it('is never one on a host that is never called, https or not', async () => {
+      for (const picture of [
+        'https://images.memorix.nl/ranh/thumb/640x480/00000000-0000-0000-0000-000000000000.jpg',
+        'http://images.memorix.nl/ams/thumb/640x480/00000000-0000-0000-0000-000000000000.jpg',
+        'https://archief.amsterdam/x.jpg',
+      ]) {
+        const r = await one([picture, MUSEUM]);
+        expect('thumbUrl' in r, picture).toBe(false);
+        expect(JSON.stringify(r)).not.toContain('memorix');
+      }
+    });
+  });
+
+  describe('dates', () => {
+    const AAT = 'http://vocab.getty.edu/aat/';
+    const SEM = 'http://semanticweb.cs.vu.nl/2009/11/sem/';
+    const item = 'https://iisg.amsterdam/id/item/7';
+    const one = async (type: string, begin: string | undefined, end?: string): Promise<ImageRecord> => {
+      const lines = [
+        `<${item}> <${DC}title> "Dam" .`,
+        `<${item}> <${DC}type> <${AAT}${type}> .`,
+        `<${item}> <http://purl.org/dc/terms/spatial> <https://adamlink.nl/geo/street/dam/903> .`,
+        ...(begin === undefined ? [] : [`<${item}> <${SEM}hasBeginTimeStamp> "${begin}" .`]),
+        ...(end === undefined ? [] : [`<${item}> <${SEM}hasEndTimeStamp> "${end}" .`]),
+      ];
+      return (await collect(otherRecordsFromTriples(linesOf(lines), 'adamnet-iisg', { persons: new Map() })))[0];
+    };
+    const PHOTO = '300046300';
+    const POSTCARD = '300026819';
+    const PRINT = '300041273';
+
+    it('runs from the earliest year to the latest year of the begin text and the end text', async () => {
+      expect(await one(PHOTO, 'Ca. 1903', 'Ca. 1903')).toMatchObject({ yearFrom: 1898, yearTo: 1908, dateText: 'Ca. 1903' }); // as in the export
+      expect(await one(PRINT, '1600', '1624')).toMatchObject({ yearFrom: 1600, yearTo: 1624, dateText: '1600/1624' });
+      expect(await one(PHOTO, '1950-01-01', '1980-12-31')).toMatchObject({ yearFrom: 1950, yearTo: 1980 });
+      expect(await one(PHOTO, undefined, '1936, February 15.')).toMatchObject({ yearFrom: 1936, yearTo: 1936, dateText: '1936, February 15.' });
+      expect(await one(PHOTO, '1955, 31 maart-4 april.', '1955, 31 maart-4 april.')).toMatchObject({ yearFrom: 1955, yearTo: 1955 }); // as in the export
+    });
+
+    it('reads "na 1885" as 1885 to 1910 and "voor 1905" as 1880 to 1905, as every source does', async () => {
+      expect(await one(PHOTO, 'na 1885', 'na 1885')).toMatchObject({ yearFrom: 1885, yearTo: 1910, dateText: 'na 1885' });
+      expect(await one(PHOTO, 'voor 1905', 'voor 1905')).toMatchObject({ yearFrom: 1880, yearTo: 1905, dateText: 'voor 1905' });
+      expect(await one(PRINT, 'na 1885')).toMatchObject({ yearFrom: 1885, yearTo: 1910 });
+      expect(await one(PRINT, undefined, 'voor 1905')).toMatchObject({ yearFrom: 1880, yearTo: 1905 });
+      // begin and end together: the begin text starts the range and the end text ends it
+      expect(await one(PHOTO, 'na 1885', 'voor 1905')).toMatchObject({ yearFrom: 1885, yearTo: 1905, dateText: 'na 1885/voor 1905' });
+      expect(await one(PHOTO, '1885', 'na 1890')).toMatchObject({ yearFrom: 1885, yearTo: 1915 });
+    });
+
+    it('leaves a photo or postcard with a year before 1400 undated and keeps the wording of the source', async () => {
+      for (const type of [PHOTO, POSTCARD]) {
+        const early = await one(type, '1190', '1190');
+        expect('yearFrom' in early).toBe(false);
+        expect('yearTo' in early).toBe(false);
+        expect(early.dateText).toBe('1190');
+        // "ca." reaches back to 1397: also a year before 1400
+        const about = await one(type, 'Ca. 1402', 'Ca. 1402');
+        expect('yearFrom' in about).toBe(false);
+        expect('yearTo' in about).toBe(false);
+        expect(about.dateText).toBe('Ca. 1402');
+      }
+      expect(await one(PHOTO, '1400', '1400')).toMatchObject({ yearFrom: 1400, yearTo: 1400 });
+      expect(await one(PRINT, 'Ca. 1402', 'Ca. 1402')).toMatchObject({ yearFrom: 1397, yearTo: 1407, dateText: 'Ca. 1402' });
+    });
+
+    it('is undated too when only one of the two date texts of a photo or postcard holds a year before 1400', async () => {
+      // The date rules pass over a number below 1400 in loose text, so the good year alone would be left.
+      for (const type of [PHOTO, POSTCARD]) {
+        for (const [begin, end, dateText] of [
+          ['1190', '1990', '1190/1990'],
+          ['1950-01-01', '1095-12-31', '1950-01-01/1095-12-31'],
+          ['1388', '1867', '1388/1867'], // the shape occurs in the export, on an object that is no picture
+          ['0950, mei', 'Ca. 1950', '0950, mei/Ca. 1950'],
+        ]) {
+          const r = await one(type, begin, end);
+          expect('yearFrom' in r, dateText).toBe(false);
+          expect('yearTo' in r, dateText).toBe(false);
+          expect(r.dateText).toBe(dateText);
+        }
+      }
+    });
+
+    it('does not take a day, a placeholder or a part of a longer number for a year before 1400', async () => {
+      expect(await one(PHOTO, '1936, February 15.', '1936, February 15.')).toMatchObject({ yearFrom: 1936, yearTo: 1936 });
+      expect(await one(PHOTO, '1955, 31 maart-4 april.')).toMatchObject({ yearFrom: 1955, yearTo: 1955 }); // as in the export
+      expect(await one(PHOTO, '0000', '1950')).toMatchObject({ yearFrom: 1950, yearTo: 1950, dateText: '0000/1950' }); // year 0 is "no value", not a typing error
+      expect(await one(POSTCARD, '1950', 'nr. 11901234')).toMatchObject({ yearFrom: 1950, yearTo: 1950 });
+      expect(await one(POSTCARD, '1950', 'A1190')).toMatchObject({ yearFrom: 1950, yearTo: 1950 });
+    });
+
+    it('leaves the years of every other kind as the date rules read them', async () => {
+      // as in the export: collection.48336 ("1300" to "1400") and collection.63986 ("1388" to "1867")
+      expect(await one(PRINT, '1300', '1400')).toMatchObject({ yearFrom: 1400, yearTo: 1400, dateText: '1300/1400' });
+      expect(await one(PRINT, '1388', '1867')).toMatchObject({ yearFrom: 1867, yearTo: 1867, dateText: '1388/1867' });
+      const early = await one(PRINT, '1200', '1299');
+      expect('yearFrom' in early).toBe(false);
+      expect(early.dateText).toBe('1200/1299');
+    });
+  });
 });
 
 describe('Rijksmuseum links', () => {
@@ -854,9 +1134,12 @@ describe('normalize stage', () => {
     expect(new Set(saa.map((r) => r.id)).size).toBe(10);
     expect(saa.every((r) => r.source === 'saa')).toBe(true);
     expect((await collect(readJsonl<ImageRecord>(join(workDir, 'records', 'saa-monuments.jsonl.gz')))).map((r) => r.source)).toEqual(['saa-monuments', 'saa-monuments']);
-    for (const source of ['adamnet-am', 'adamnet-nha', 'adamnet-iisg']) {
+    for (const source of ['adamnet-am', 'adamnet-nha', 'adamnet-iisg'] as const) {
       const records = await collect(readJsonl<ImageRecord>(join(workDir, 'records', `${source}.jsonl.gz`)));
       expect(records.map((r) => r.source)).toEqual([source]);
+      // their picture addresses are http, or on a host that is never called: none is written or counted
+      expect(records.some((r) => 'thumbUrl' in r), source).toBe(false);
+      expect(result.stats[source]?.withImage, source).toBe(0);
     }
 
     expect(result.stats.saa).toEqual({

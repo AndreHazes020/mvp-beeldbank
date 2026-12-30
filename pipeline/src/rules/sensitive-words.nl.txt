@@ -77,3 +77,27 @@ koloniale uitvoerhandel tentoonstelling
 koloniale uitvoerhandel-tentoonstelling
 koloniale en uitvoertentoonstelling
 koloniale in - en uitvoerhandeltentoonstelling
+
+# Toegevoegd na de controle van de echte uitvoer, uit voorzorg. De teamleider beslist over deze
+# lijst: een regel weghalen zet de beelden weer te koop. Terechtstellingen, moord en lijken
+# stonden te koop omdat alleen "executie" in de lijst stond; de NSB en haar leider vallen voor
+# 1940 buiten de jarenregel. Korte vormen die namen raken ("W.A.", "Jodenhoek") staan er niet bij.
+
+terechtstelling
+terechtstellingen
+terechtgesteld
+terechtgestelde
+onthoofding
+onthoofd
+brandstapel
+schavot
+guillotine
+geradbraakt
+moord
+moorden
+vermoord
+vermoorde
+moordenaar
+lijk
+nsb
+mussert

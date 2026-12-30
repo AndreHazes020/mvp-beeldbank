@@ -4,3 +4,8 @@
 # A photo or postcard dated 1946 or later is for sale only when its id is listed here. List an
 # image after a person has looked at it: a street or a building, with no recognisable person as
 # the subject.
+#
+# Since the audit of the real output the list also lifts two more blocks, one image at a time:
+# - an image of another kind (poster, print, drawing) dated 1946 or later;
+# - an image whose maker died less than 70 years ago by the death year the source gives. List
+#   it only when that year is wrong (the source linked another person) or the rights are cleared.

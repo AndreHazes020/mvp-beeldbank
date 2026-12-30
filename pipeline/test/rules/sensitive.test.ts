@@ -175,3 +175,31 @@ describe('isSensitive', () => {
     });
   });
 });
+
+describe('the word list after the audit of the real output', () => {
+  const words = loadSensitiveWords();
+  const titled = (title: string): boolean => isSensitive({ title, yearFrom: 1890, yearTo: 1890 }, words);
+
+  it('holds the plain words for an execution, a murder and a body', () => {
+    expect(titled('De terechtstelling van de wederdopers op de Dam, 1535')).toBe(true);
+    expect(titled('Terechtgestelde misdadigers op het galgenveld')).toBe(true);
+    expect(titled('Onthoofding van Johan van Oldenbarnevelt')).toBe(true);
+    expect(titled('Het schavot voor het stadhuis')).toBe(true);
+    expect(titled('Brandstapel op de Dam')).toBe(true);
+    expect(titled('De moord op een achtjarig meisje: de politie zoekt in de sloot')).toBe(true);
+    expect(titled('De vermoorde vrouw wordt weggedragen')).toBe(true);
+    expect(titled('Een lijk wordt uit het water gehaald')).toBe(true);
+  });
+
+  it('holds the party of the occupation years, which the year rule misses before 1940', () => {
+    expect(isSensitive({ title: 'Landdag van de NSB', yearFrom: 1936, yearTo: 1936 }, words)).toBe(true);
+    expect(isSensitive({ title: 'Mussert spreekt in het RAI-gebouw', yearFrom: 1935, yearTo: 1935 }, words)).toBe(true);
+  });
+
+  it('still counts whole words only', () => {
+    expect(titled('Gezicht op Moordrecht')).toBe(false);
+    expect(titled('Het lijkt wel zomer op de Dam')).toBe(false);
+    expect(titled('Gelijk oversteken bij de Munt')).toBe(false);
+    expect(titled('Schavotje spelen')).toBe(false);
+  });
+});

@@ -1,0 +1,10 @@
+# Do not join (design rule 3). One archive image number per line. Text after # is a note.
+#
+# The merge joins a Commons file to the archive record whose image number the file carries. For
+# the numbers below the file shows another picture than the archive record describes: the number
+# on the Commons page is a mistake. The archive record stays as it is (no print file), the file
+# is an image of its own. Found by reading joins by eye in the audit of the real output.
+
+010097005456     # record: fleet review at Pampus, 1900; file: drawing of a monastery (page 17230255)
+010012001011     # record: tram depot; file: head office of the city tram at another address (page 203210360)
+ANWI00771000001  # record: hand cart of the cleansing department; file: men dredging a canal (page 63885619)

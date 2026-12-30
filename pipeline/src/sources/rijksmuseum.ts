@@ -5,13 +5,14 @@
  *   fetch:rijksmuseum-places [url] [--missing]
  *                                            the museum's place archive -> data/work/rijksmuseum/places.json
  *   fetch:rijksmuseum-sizes [name ...] [--max N]
- *                                            one info.json per image of kept public-domain records
+ *                                            one info.json per image of kept open records
  *   normalize:rijksmuseum [name ...]         every complete page on disk -> data/work/records/rijksmuseum.jsonl.gz
  *
  * A record is kept when it is live, has an image on the image server, is a picture, and shows
  * Amsterdam by one of three signs: a depicted place inside the city, membership of the Atlas
- * Amsterdam set, or the word Amsterdam in title or description. Records in copyright are kept
- * too (they are marked not open).
+ * Amsterdam set, or the word Amsterdam in title or description. A record that has only the word
+ * is dropped again when it names depicted places and the museum's place list puts every one of
+ * them somewhere else. Records in copyright are kept too (they are marked not open).
  */
 import { createReadStream, existsSync, readFileSync, readdirSync } from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -32,8 +33,13 @@ import type { ImageRecord, PlaceHint } from '../schema.ts';
 // Fixed values of this source
 
 export const OAI_BASE = 'https://data.rijksmuseum.nl/oai';
-/** The rights statement that makes an image open. Nothing else does. */
+/**
+ * The two rights statements that make an image open: the public domain mark, and CC0, with
+ * which the museum gives up its own rights. Only these exact values, read from the rights
+ * statement of the image (`edm:rights`), count. Every other value, and no value, is not open.
+ */
 export const PUBLIC_DOMAIN_MARK = 'https://creativecommons.org/publicdomain/mark/1.0/';
+export const CC0 = 'https://creativecommons.org/publicdomain/zero/1.0/';
 export const IN_COPYRIGHT = 'https://rightsstatements.org/vocab/InC/1.0/';
 /** The museum's place record of the city itself. */
 export const AMSTERDAM_PLACE_ID = '23029985';
@@ -41,6 +47,25 @@ export const AMSTERDAM_PLACE_ID = '23029985';
 export const ATLAS_SET = '261184';
 /** The image server answers `full/max` with at most this many pixels; larger images come back reduced. */
 export const MAX_PRINT_PIXELS = 42_250_000;
+
+/**
+ * Three waters that run through Amsterdam and far beyond it. The museum's place list hangs them
+ * under the province, so the test "does the place lie in the city" misses them. A record that
+ * names one of them shows the Amsterdam stretch only when something else says so: see
+ * `watersAtAmsterdam`. Keyed by the museum's place number; the Amstel and the Noordzeekanaal
+ * each have a second place record that the list ties to the first.
+ *
+ * The museum's records of these places carry no Wikidata item. The items here were looked up by
+ * Dutch name and kind (river, canal) in Wikidata on 2026-12-30; with an item the placement step
+ * can treat the water as an area.
+ */
+const AMSTERDAM_WATERS: ReadonlyMap<string, { name: string; qid: string }> = new Map([
+  ['230211', { name: 'Amstel (rivier)', qid: 'Q185405' }],
+  ['13047', { name: 'Amstel (rivier)', qid: 'Q185405' }],
+  ['2301136', { name: 'Noordzeekanaal', qid: 'Q119314' }],
+  ['1301836', { name: 'Noordzeekanaal', qid: 'Q119314' }],
+  ['2308040', { name: 'Schinkel', qid: 'Q2039670' }],
+]);
 
 const OAI_DIR = join(RAW, 'rijksmuseum', 'oai');
 const PLACE_ARCHIVE = join(RAW, 'rijksmuseum', 'place.tar.gz');
@@ -428,6 +453,45 @@ export function isInAmsterdam(place: { id: string; label: string }, places: Map<
   return NAMES_THE_CITY.test(place.label);
 }
 
+/**
+ * Every place above this one in the place list (its parents, their parents and so on), or
+ * undefined when the list loses track on the way up: the place itself, or a place above it, is
+ * not in the list, or the parents run in a circle and never reach a place without a parent.
+ */
+function placesAbove(id: string, places: Map<string, RijksPlace>): Set<string> | undefined {
+  const start = places.get(id);
+  if (!start) return undefined;
+  const above = new Set<string>();
+  const todo = [...start.parents];
+  let reachedTop = start.parents.length === 0;
+  while (todo.length > 0) {
+    const next = todo.pop() as string;
+    if (above.has(next)) continue;
+    const known = places.get(next);
+    if (!known || above.size >= 64) return undefined; // the real list is about six levels deep
+    above.add(next);
+    if (known.parents.length === 0) reachedTop = true;
+    todo.push(...known.parents);
+  }
+  return reachedTop ? above : undefined;
+}
+
+/**
+ * True when the place list says where a depicted place is, and that is not Amsterdam: the place
+ * has a parent, every place above it is in the list, and none of them is the city. Not elsewhere
+ * are: the city, a region the city itself lies in (province, country, continent), and the three
+ * waters that run through the city. A place the list does not know, or knows without a parent,
+ * is not elsewhere either: nobody says where it is. Without a list, or with a list that does not
+ * place the city itself, nothing lies elsewhere.
+ */
+export function liesElsewhere(place: { id: string; label: string }, places: Map<string, RijksPlace> | undefined): boolean {
+  if (!places || place.id === AMSTERDAM_PLACE_ID || AMSTERDAM_WATERS.has(place.id) || isInAmsterdam(place, places)) return false;
+  const aroundTheCity = placesAbove(AMSTERDAM_PLACE_ID, places);
+  if (!aroundTheCity || aroundTheCity.has(place.id)) return false;
+  const above = placesAbove(place.id, places);
+  return above !== undefined && above.size > 0 && !above.has(AMSTERDAM_PLACE_ID);
+}
+
 // --- reading the archive: a gzipped tar with one small file per place
 
 const TAR_BLOCK = 512;
@@ -756,27 +820,46 @@ export interface NormalizeContext {
   sizes?: (imageId: string) => { width: number; height: number } | undefined;
 }
 
-export type DropReason = 'deleted' | 'no-image' | 'not-a-picture' | 'no-amsterdam-evidence';
+/**
+ * Why a record is not kept. `places-elsewhere`: only the word Amsterdam spoke for it, and every
+ * place it names as depicted lies somewhere else.
+ */
+export type DropReason = 'deleted' | 'no-image' | 'not-a-picture' | 'no-amsterdam-evidence' | 'places-elsewhere';
 
 export interface NormalizeResult {
   record?: ImageRecord;
   dropped?: DropReason;
   /** Which signs of Amsterdam the record carries (all false for a deleted record). */
   evidence: { place: boolean; set: boolean; word: boolean };
+  /** Set on a kept record that got a hint for the Amstel, the Noordzeekanaal or the Schinkel. */
+  water?: true;
 }
 
 const PLACEHOLDER_MAKERS = new Set(['anoniem', 'onbekend', 'anonymous', 'unknown']);
 
-const AMSTERDAM_WORD = /(?<![\p{L}\p{N}])amsterdam(?:se)?(?![\p{L}\p{N}])/giu;
+const AMSTERDAM_WORD = /(?<![\p{L}\p{N}])amsterdam(se)?(?![\p{L}\p{N}])/giu;
 const NEW_BEFORE = /(?:^|[^\p{L}\p{N}])(?:nieuw|new)[\s-]+$/iu;
 
-/** The whole word Amsterdam or Amsterdamse, not as part of "Nieuw-Amsterdam" or "New Amsterdam". */
-export function mentionsAmsterdam(text: string | undefined): boolean {
+function findsAmsterdam(text: string | undefined, adjectiveToo: boolean): boolean {
   if (!text) return false;
   for (const m of text.matchAll(AMSTERDAM_WORD)) {
+    if (m[1] !== undefined && !adjectiveToo) continue;
     if (!NEW_BEFORE.test(text.slice(0, m.index))) return true;
   }
   return false;
+}
+
+/** The whole word Amsterdam or Amsterdamse, not as part of "Nieuw-Amsterdam" or "New Amsterdam". */
+export function mentionsAmsterdam(text: string | undefined): boolean {
+  return findsAmsterdam(text, true);
+}
+
+/**
+ * The name of the city itself as a whole word. "Amsterdamse" does not count here: it says where
+ * people or things come from ("Amsterdamse schutters bij Ouderkerk"), not where the picture is.
+ */
+export function namesAmsterdam(text: string | undefined): boolean {
+  return findsAmsterdam(text, false);
 }
 
 function oneLine(text: string): string {
@@ -794,9 +877,41 @@ function adamlinkHint(uri: string): PlaceHint | undefined {
   return m[2] === 'street' ? { type: 'adamlink-street', uri: normalised } : { type: 'adamlink-building', uri: normalised };
 }
 
-/** The depicted places of a record that lie in Amsterdam (never the city itself). */
+/**
+ * The depicted places of a record that are one of the three waters and count as Amsterdam on
+ * this record. Three things must hold.
+ *
+ * The record is in the Atlas Amsterdam set, or its title names the city. Without one of the two
+ * the picture may as well show the Amstel at Ouderkerk or the canal at IJmuiden, also when the
+ * description has the word Amsterdam somewhere.
+ *
+ * The record names no more exact place in the city. A water is the least exact place there is,
+ * and the placement step ranks a link to an area above a street or building that it reads from
+ * a place label: next to "Weesperzijde" or "Muiderpoort" the water would pull the picture off
+ * that street or gate.
+ *
+ * The other depicted places do not point away from the city: there is none, or the city itself
+ * is one of them. The Atlas set also holds the villages around the city ("Gezicht op Uithoorn"
+ * names Uithoorn and the Amstel, "Stoomveerpont bij Velsen" names Velsen and the canal): there
+ * the water is the stretch at that village. A place the place list does not know (a church in
+ * Ouderkerk, the North Sea) says as little for the city.
+ */
+function watersAtAmsterdam(r: EdmRecord, places: Map<string, RijksPlace> | undefined): EdmRecord['places'] {
+  if (!r.sets.includes(ATLAS_SET) && !namesAmsterdam(r.title)) return [];
+  const waters = r.places.filter((p) => AMSTERDAM_WATERS.has(p.id) && !isInAmsterdam(p, places));
+  const others = r.places.filter((p) => !waters.includes(p));
+  if (others.some((p) => isInAmsterdam(p, places))) return [];
+  if (others.length > 0 && !others.some((p) => p.id === AMSTERDAM_PLACE_ID)) return [];
+  return waters;
+}
+
+/**
+ * The depicted places of a record that lie in Amsterdam (never the city itself): the places
+ * that the place list or their own label puts in the city, or else the three waters where they
+ * count.
+ */
 export function placesInAmsterdam(r: EdmRecord, places: Map<string, RijksPlace> | undefined): EdmRecord['places'] {
-  return r.places.filter((p) => isInAmsterdam(p, places));
+  return [...r.places.filter((p) => isInAmsterdam(p, places)), ...watersAtAmsterdam(r, places)];
 }
 
 function placeHintsOf(r: EdmRecord, title: string, ctx: NormalizeContext): PlaceHint[] {
@@ -811,8 +926,11 @@ function placeHintsOf(r: EdmRecord, title: string, ctx: NormalizeContext): Place
   };
 
   for (const place of placesInAmsterdam(r, ctx.places)) {
-    const label = oneLine(place.label.replace(NAMES_THE_CITY, ''));
-    const links = unique([...place.sameAs, ...(ctx.places?.get(place.id)?.sameAs ?? [])]);
+    const water = AMSTERDAM_WATERS.get(place.id);
+    const label = oneLine((place.label || water?.name || '').replace(NAMES_THE_CITY, ''));
+    // A water gets its Wikidata item as a link, like any place that has one in the museum's
+    // record: an item that is no street and no building is how an area reaches the placement step.
+    const links = unique([...place.sameAs, ...(ctx.places?.get(place.id)?.sameAs ?? []), ...(water ? [`http://www.wikidata.org/entity/${water.qid}`] : [])]);
     for (const link of links) {
       const qid = wikidataId(link);
       if (qid !== undefined) add(label !== '' ? { type: 'wikidata', qid, label } : { type: 'wikidata', qid });
@@ -841,6 +959,12 @@ export function normalizeRecord(r: EdmRecord, ctx: NormalizeContext): NormalizeR
   const kind = kindFromRijksTypes(r.typeLabels);
   if (kind === null) return { dropped: 'not-a-picture', evidence };
   if (!evidence.place && !evidence.set && !evidence.word) return { dropped: 'no-amsterdam-evidence', evidence };
+  // Only the word Amsterdam speaks for this record. When it says what it shows, and all of that
+  // lies somewhere else (Batavia, Vlissingen, the Mauritshuis), the word is about something
+  // else: a ship of the Amsterdam chamber, a book printed in Amsterdam, a painting of its mayors.
+  if (!evidence.place && !evidence.set && r.places.length > 0 && r.places.every((p) => liesElsewhere(p, ctx.places))) {
+    return { dropped: 'places-elsewhere', evidence };
+  }
 
   const sourceId = numberOf(r.id).split('/').pop() ?? '';
   const title = oneLine(r.title) || r.objectNumber;
@@ -849,6 +973,7 @@ export function normalizeRecord(r: EdmRecord, ctx: NormalizeContext): NormalizeR
   const deaths = makers.map((m) => m.death).filter((d): d is number => d !== undefined);
   const years = yearsFromRijksDate(r.dateTexts);
   const rightsRaw = r.rights ?? '';
+  const licenseShort = rightsRaw === PUBLIC_DOMAIN_MARK ? 'Public domain' : rightsRaw === CC0 ? 'CC0' : rightsRaw === IN_COPYRIGHT ? 'In copyright' : undefined;
   const size = ctx.sizes?.(imageId);
   const print = size ? printSize(size.width, size.height) : undefined;
 
@@ -865,8 +990,8 @@ export function normalizeRecord(r: EdmRecord, ctx: NormalizeContext): NormalizeR
     ...(years.yearTo !== undefined ? { yearTo: years.yearTo } : {}),
     ...(r.dateTexts.length > 0 ? { dateText: r.dateTexts.join('; ') } : {}),
     rightsRaw,
-    rightsOpen: rightsRaw === PUBLIC_DOMAIN_MARK,
-    ...(rightsRaw === PUBLIC_DOMAIN_MARK ? { licenseShort: 'Public domain' } : rightsRaw === IN_COPYRIGHT ? { licenseShort: 'In copyright' } : {}),
+    rightsOpen: rightsRaw === PUBLIC_DOMAIN_MARK || rightsRaw === CC0,
+    ...(licenseShort !== undefined ? { licenseShort } : {}),
     credit: r.creditLine ? `Rijksmuseum, ${oneLine(r.creditLine)}` : 'Rijksmuseum',
     recordUrl: `https://id.rijksmuseum.nl/${sourceId}`,
     thumbUrl: `https://iiif.micr.io/${imageId}/full/400,/0/default.jpg`,
@@ -874,7 +999,7 @@ export function normalizeRecord(r: EdmRecord, ctx: NormalizeContext): NormalizeR
     ...(print ? { width: print.width, height: print.height } : {}),
     placeHints: placeHintsOf(r, title, ctx),
   };
-  return { record, evidence };
+  return watersAtAmsterdam(r, ctx.places).length > 0 ? { record, evidence, water: true } : { record, evidence };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1097,7 +1222,10 @@ export interface Counts {
   live: number;
   /** Live records with an image on the image server. */
   withImage: number;
+  /** With an image and the public domain mark. */
   withImagePublicDomain: number;
+  /** With an image and CC0. Open, like the mark. */
+  withImageCc0: number;
   withImageInCopyright: number;
   /** With an image and no rights statement, or one that is not known. */
   withImageOtherRights: number;
@@ -1120,10 +1248,15 @@ export interface Counts {
   /** Type labels of those, the 40 most frequent combinations. */
   notAPictureTypes: Record<string, number>;
   noAmsterdamEvidence: number;
+  /** Only the word Amsterdam spoke for the record, and every depicted place it names lies elsewhere. */
+  placesElsewhere: number;
   kept: number;
-  keptPublicDomain: number;
+  /** Kept and open: the public domain mark or CC0. */
+  keptOpen: number;
+  /** Of those, the ones with CC0. */
+  keptCc0: number;
   keptByKind: Record<string, number>;
-  keptPublicDomainByKind: Record<string, number>;
+  keptOpenByKind: Record<string, number>;
   keptDated: number;
   /** A depicted place in Amsterdam, the city itself counted. */
   keptWithPlaceInAmsterdam: number;
@@ -1132,9 +1265,11 @@ export interface Counts {
   /** A record can carry several signs. */
   keptByEvidence: { place: number; set: number; word: number };
   keptOnlyByWord: number;
+  /** Kept with a hint for the Amstel, the Noordzeekanaal or the Schinkel (they are counted under `place` too). */
+  keptWithWater: number;
   keptWithSize: number;
   keptDistinctImages: number;
-  keptPublicDomainDistinctImages: number;
+  keptOpenDistinctImages: number;
 }
 
 export interface NormalizeStats {
@@ -1154,6 +1289,8 @@ export interface NormalizeStats {
     inAmsterdamByParents: number;
     inAmsterdamByLabelOnly: number;
     elsewhere: number;
+    /** The Amstel, the Noordzeekanaal and the Schinkel: under the province in the place list, counted for Amsterdam on some records only. */
+    waters: number;
     /** Not in the place list and no city in the label: their parent is not known. */
     unknown: number;
     usesOfUnknown: number;
@@ -1171,6 +1308,7 @@ function newCounts(): Counts {
     live: 0,
     withImage: 0,
     withImagePublicDomain: 0,
+    withImageCc0: 0,
     withImageInCopyright: 0,
     withImageOtherRights: 0,
     rightsValues: {},
@@ -1179,18 +1317,21 @@ function newCounts(): Counts {
     notAPicture: 0,
     notAPictureTypes: {},
     noAmsterdamEvidence: 0,
+    placesElsewhere: 0,
     kept: 0,
-    keptPublicDomain: 0,
+    keptOpen: 0,
+    keptCc0: 0,
     keptByKind: {},
-    keptPublicDomainByKind: {},
+    keptOpenByKind: {},
     keptDated: 0,
     keptWithPlaceInAmsterdam: 0,
     keptWithSpecificPlace: 0,
     keptByEvidence: { place: 0, set: 0, word: 0 },
     keptOnlyByWord: 0,
+    keptWithWater: 0,
     keptWithSize: 0,
     keptDistinctImages: 0,
-    keptPublicDomainDistinctImages: 0,
+    keptOpenDistinctImages: 0,
   };
 }
 
@@ -1224,6 +1365,8 @@ function tally(t: Tally, r: EdmRecord, result: NormalizeResult): void {
       if (hasCity && !hasOther) p.onlyTheCity++;
       if (hasCity || result.evidence.place) p.withPlaceInAmsterdam++;
       if (result.evidence.place) p.withSpecificPlace++;
+    } else if (r.rights === CC0) {
+      c.withImageCc0++;
     } else if (r.rights === IN_COPYRIGHT) {
       c.withImageInCopyright++;
     } else {
@@ -1235,14 +1378,16 @@ function tally(t: Tally, r: EdmRecord, result: NormalizeResult): void {
     bump(c.notAPictureTypes, r.typeLabels.join(' + ') || '(no type)');
   }
   if (result.dropped === 'no-amsterdam-evidence') c.noAmsterdamEvidence++;
+  if (result.dropped === 'places-elsewhere') c.placesElsewhere++;
   const record = result.record;
   if (!record || imageId === undefined) return;
   c.kept++;
   bump(c.keptByKind, record.kind);
   t.images.add(imageId);
   if (record.rightsOpen) {
-    c.keptPublicDomain++;
-    bump(c.keptPublicDomainByKind, record.kind);
+    c.keptOpen++;
+    if (record.rightsRaw === CC0) c.keptCc0++;
+    bump(c.keptOpenByKind, record.kind);
     t.openImages.add(imageId);
   }
   if (record.yearFrom !== undefined || record.yearTo !== undefined) c.keptDated++;
@@ -1252,6 +1397,7 @@ function tally(t: Tally, r: EdmRecord, result: NormalizeResult): void {
   if (result.evidence.set) c.keptByEvidence.set++;
   if (result.evidence.word) c.keptByEvidence.word++;
   if (result.evidence.word && !result.evidence.place && !result.evidence.set) c.keptOnlyByWord++;
+  if (result.water) c.keptWithWater++;
   if (record.width !== undefined && record.height !== undefined) c.keptWithSize++;
 }
 
@@ -1292,9 +1438,9 @@ async function* walkHarvests(
 }
 
 /**
- * The images a pixel size is wanted for: those of the kept records in the public domain in the
- * complete pages of the folders, each image id once. Images of records in copyright are left out:
- * they are never printed, so their size is never asked for.
+ * The images a pixel size is wanted for: those of the kept records that are open (public domain
+ * mark or CC0) in the complete pages of the folders, each image id once. Images of records that
+ * are not open are left out: they are never printed, so their size is never asked for.
  */
 export async function imageIdsToSize(dirs: string[], ctx: NormalizeContext, log?: (text: string) => void): Promise<Set<string>> {
   const imageIds = new Set<string>();
@@ -1321,7 +1467,7 @@ export async function normalizeHarvests(o: {
   const all: Tally = { counts: newCounts(), images: new Set(), openImages: new Set() };
   const atlas: Tally = { counts: newCounts(), images: new Set(), openImages: new Set() };
   const seen = { pages: 0, duplicates: 0, harvests: [] as NormalizeStats['harvests'] };
-  const placeUse = new Map<string, { label: string; uses: number; where: 'parents' | 'label' | 'elsewhere' | 'unknown' }>();
+  const placeUse = new Map<string, { label: string; uses: number; where: 'parents' | 'label' | 'water' | 'elsewhere' | 'unknown' }>();
   const kept: { id: string; record: ImageRecord }[] = [];
   const linkedTitles = o.rma ? rmaTitleKeys(o.rma) : undefined;
   const candidates: RmaCandidate[] = [];
@@ -1341,7 +1487,15 @@ export async function normalizeHarvests(o: {
         continue;
       }
       const byParents = isInAmsterdam({ id: place.id, label: '' }, o.ctx.places);
-      const where = byParents ? 'parents' : NAMES_THE_CITY.test(place.label) ? 'label' : o.ctx.places?.has(place.id) ? 'elsewhere' : 'unknown';
+      const where = byParents
+        ? 'parents'
+        : NAMES_THE_CITY.test(place.label)
+          ? 'label'
+          : AMSTERDAM_WATERS.has(place.id)
+            ? 'water'
+            : o.ctx.places?.has(place.id)
+              ? 'elsewhere'
+              : 'unknown';
       placeUse.set(place.id, { label: place.label, uses: 1, where });
     }
   }
@@ -1368,7 +1522,7 @@ export async function normalizeHarvests(o: {
 
   for (const t of [all, atlas]) {
     t.counts.keptDistinctImages = t.images.size;
-    t.counts.keptPublicDomainDistinctImages = t.openImages.size;
+    t.counts.keptOpenDistinctImages = t.openImages.size;
     t.counts.notAPictureTypes = Object.fromEntries(Object.entries(t.counts.notAPictureTypes).sort((a, b) => b[1] - a[1]).slice(0, 40));
   }
   const uses = [...placeUse.entries()];
@@ -1385,6 +1539,7 @@ export async function normalizeHarvests(o: {
       inAmsterdamByParents: uses.filter(([, u]) => u.where === 'parents').length,
       inAmsterdamByLabelOnly: uses.filter(([, u]) => u.where === 'label').length,
       elsewhere: uses.filter(([, u]) => u.where === 'elsewhere').length,
+      waters: uses.filter(([, u]) => u.where === 'water').length,
       unknown: unknown.length,
       usesOfUnknown: unknown.reduce((sum, [, u]) => sum + u.uses, 0),
     },
@@ -1514,7 +1669,7 @@ async function stageSizes(args: string[]): Promise<void> {
   const max = flags.has('max') ? Number(flags.get('max')) : undefined;
   if (max !== undefined && !(Number.isInteger(max) && max >= 0)) throw new Error('--max wants a whole number of requests');
   const imageIds = await imageIdsToSize(harvestDirs(names), { places: loadPlaces() }, note);
-  note(`sizes: ${imageIds.size} distinct images of kept public-domain records`);
+  note(`sizes: ${imageIds.size} distinct images of kept open records`);
   const result = await fetchSizes(imageIds, { infoDir: INFO_DIR, reuseDir: SCOUT_INFO_DIR, maxRequests: max, log: note });
   note(`sizes: ${JSON.stringify(result)}`);
 }

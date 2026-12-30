@@ -12,6 +12,7 @@ import {
   type NormalizeContext,
   type RijksPlace,
   type RmaRecord,
+  CC0,
   PUBLIC_DOMAIN_MARK,
   buildPlaces,
   completePages,
@@ -20,9 +21,11 @@ import {
   imageIdOf,
   imageIdsToSize,
   isInAmsterdam,
+  liesElsewhere,
   loadPlaces,
   matchRmaRecords,
   mentionsAmsterdam,
+  namesAmsterdam,
   normalizeHarvests,
   normalizeRecord,
   parseOaiPage,
@@ -59,9 +62,29 @@ const PLACES = new Map<string, RijksPlace>([
   ['23022953', { label: 'Muiderpoort', parents: ['23029985'], sameAs: ['http://www.wikidata.org/entity/Q1976404'] }],
   ['2306336', { label: 'Herengracht', parents: ['23029985'], sameAs: [] }],
   ['1301712', { label: 'Gouden Bocht', parents: ['2306336'], sameAs: [] }],
-  ['230211', { label: 'Amstel (rivier)', parents: ['230140'], sameAs: [] }],
+  ['230211', { label: 'Amstel (rivier)', parents: ['230140'], sameAs: ['http://vocab.getty.edu/tgn/1121194'] }],
   ['230134', { label: 'Haarlem', parents: ['230140'], sameAs: [] }],
+  ['23026', { label: 'Europa', parents: [], sameAs: [] }],
+  ['2301136', { label: 'Noordzeekanaal', parents: ['230140'], sameAs: ['http://vocab.getty.edu/tgn/7269113'], point: [4.616667, 52.466667] }],
+  ['2308040', { label: 'Schinkel', parents: ['230140'], sameAs: ['http://vocab.getty.edu/tgn/7271366'] }],
+  ['2302261', { label: 'Nieuwer-Amstel', parents: ['230140'], sameAs: [] }],
+  ['230212', { label: 'Ouderkerk aan de Amstel', parents: ['230140'], sameAs: [] }],
+  ['2301492', { label: 'Zeeland', parents: ['2301'], sameAs: [] }],
+  ['230199', { label: 'Vlissingen', parents: ['2301492'], sameAs: [] }],
+  ['230391', { label: 'Zuid-Holland', parents: ['2301'], sameAs: [] }],
+  ['2301261', { label: 'Den Haag', parents: ['230391'], sameAs: [] }],
+  ['2308070', { label: 'Mauritshuis', parents: ['2301261'], sameAs: ['http://www.wikidata.org/entity/Q221092'] }],
+  // in the list, but the list does not say where it is
+  ['23029884', { label: 'Sanquin', parents: [], sameAs: [] }],
 ]);
+
+const HAARLEM = { id: '230134', label: 'Haarlem', sameAs: ['http://www.wikidata.org/entity/Q9920'] };
+const VLISSINGEN = { id: '230199', label: 'Vlissingen', sameAs: [] };
+const MAURITSHUIS = { id: '2308070', label: 'Mauritshuis', sameAs: ['http://www.wikidata.org/entity/Q221092'] };
+const CITY = { id: '23029985', label: 'Amsterdam', sameAs: ['http://www.wikidata.org/entity/Q727'] };
+const AMSTEL = { id: '230211', label: 'Amstel (rivier)', sameAs: ['http://vocab.getty.edu/tgn/1121194'] };
+const NOORDZEEKANAAL = { id: '2301136', label: 'Noordzeekanaal', sameAs: ['http://vocab.getty.edu/tgn/7269113'] };
+const SCHINKEL = { id: '2308040', label: 'Schinkel', sameAs: ['http://vocab.getty.edu/tgn/7271366'] };
 
 const ctx = (extra: Partial<NormalizeContext> = {}): NormalizeContext => ({ places: PLACES, ...extra });
 
@@ -289,14 +312,47 @@ describe('normalizeRecord', () => {
     const none = kept(edm({ sets: ['261184'], rights: undefined }));
     expect(none.rightsOpen).toBe(false);
     expect(none.rightsRaw).toBe('');
-    // the licence of the metadata is not the licence of the image
-    expect(kept(edm({ sets: ['261184'], rights: 'https://creativecommons.org/publicdomain/zero/1.0/' })).rightsOpen).toBe(false);
+    // a licence with conditions, and a value that only looks like the dedication, are not open either
+    for (const rights of ['https://creativecommons.org/licenses/by/4.0/', 'https://creativecommons.org/publicdomain/zero/1.0/deed.nl', 'CC0']) {
+      const other = kept(edm({ sets: ['261184'], rights }));
+      expect(other.rightsOpen).toBe(false);
+      expect(other.licenseShort).toBeUndefined();
+    }
+  });
+
+  it('counts CC0 on the image as open, like the public domain mark', () => {
+    const record = kept(edm({ sets: ['261184'], rights: CC0 }));
+    expect(record.rightsRaw).toBe('https://creativecommons.org/publicdomain/zero/1.0/');
+    expect(record.rightsOpen).toBe(true);
+    expect(record.licenseShort).toBe('CC0');
+    // the pages write it with http, like the other rights values
+    const page = PAGE_1.replace('"http://creativecommons.org/publicdomain/mark/1.0/"', '"http://creativecommons.org/publicdomain/zero/1.0/"');
+    const fromPage = kept(byNumber(parseOaiPage(page), '200100872'));
+    expect(fromPage.rightsRaw).toBe(CC0);
+    expect(fromPage.rightsOpen).toBe(true);
+    expect(fromPage.licenseShort).toBe('CC0');
+    // the other record of that page still carries the mark
+    const marked = kept(byNumber(parseOaiPage(page), '200100875'));
+    expect(marked.rightsRaw).toBe(PUBLIC_DOMAIN_MARK);
+    expect(marked.licenseShort).toBe('Public domain');
   });
 
   it('drops a record whose only type is tekstblad', () => {
     const result = normalizeRecord(byNumber(parseOaiPage(CASES), '200897995'), ctx());
     expect(result.record).toBeUndefined();
     expect(result.dropped).toBe('not-a-picture');
+  });
+
+  it('keeps a record with one of the type labels added after the first build, as its kind', () => {
+    // The labels are read in rules/kind.ts. Here: such a record is no longer dropped as "not a picture".
+    const kindOf = (...typeLabels: string[]): string => kept(edm({ sets: ['261184'], typeLabels })).kind;
+    expect(kindOf('direct-klaar foto')).toBe('photo');
+    expect(kindOf('kostuumprent')).toBe('print');
+    expect(kindOf('titelprent')).toBe('print');
+    expect(kindOf('ontwerptekening')).toBe('drawing');
+    expect(kindOf('titelprent', 'tekstblad')).toBe('print');
+    // a type that says nothing about a picture still drops the record
+    expect(normalizeRecord(edm({ sets: ['261184'], typeLabels: ['strook'] }), ctx()).dropped).toBe('not-a-picture');
   });
 
   it('yields no record for a deleted header', () => {
@@ -345,16 +401,173 @@ describe('normalizeRecord', () => {
   });
 
   it('gives a record that shows another town no place hint for that town', () => {
-    const record = kept(
-      edm({
-        title: 'Kerkstraat te Haarlem, uitgegeven in Amsterdam',
-        places: [
-          { id: '230134', label: 'Haarlem', sameAs: ['http://www.wikidata.org/entity/Q9920'] },
-          { id: '230211', label: 'Amstel (rivier)', sameAs: [] },
-        ],
-      }),
-    );
-    expect(record.placeHints).toEqual([{ type: 'text', field: 'title', text: 'Kerkstraat te Haarlem, uitgegeven in Amsterdam' }]);
+    // kept for the Atlas set, or for a place in Amsterdam next to the other town
+    const inSet = kept(edm({ sets: ['261184'], title: 'Kerkstraat te Haarlem', places: [HAARLEM] }));
+    expect(inSet.placeHints).toEqual([{ type: 'text', field: 'title', text: 'Kerkstraat te Haarlem' }]);
+    const both = kept(edm({ title: 'De trekschuit van Haarlem', places: [HAARLEM, { id: '2306336', label: 'Herengracht', sameAs: [] }, MAURITSHUIS] }));
+    expect(both.placeHints).toEqual([
+      { type: 'text', field: 'place-label', text: 'Herengracht' },
+      { type: 'text', field: 'title', text: 'De trekschuit van Haarlem' },
+    ]);
+  });
+
+  describe('a record kept only for the word Amsterdam', () => {
+    const wreck = { title: 'Het schip Woestduin slaat aan stukken, 1779', description: "Het VOC-schip 'Woestduin' van de Kamer Amsterdam is vergaan." };
+
+    it('is dropped when every depicted place lies elsewhere', () => {
+      // the word in the description
+      const result = normalizeRecord(edm({ ...wreck, places: [VLISSINGEN] }), ctx());
+      expect(result.record).toBeUndefined();
+      expect(result.dropped).toBe('places-elsewhere');
+      expect(result.evidence).toEqual({ place: false, set: false, word: true });
+      // the word in the title, and more than one place, one of them a building
+      const title = 'Fotoreproductie van schilderij De vier burgemeesters van Amsterdam';
+      expect(normalizeRecord(edm({ title, places: [MAURITSHUIS, HAARLEM] }), ctx()).dropped).toBe('places-elsewhere');
+      expect(normalizeRecord(edm({ title: 'Kerkstraat te Haarlem, uitgegeven in Amsterdam', places: [HAARLEM] }), ctx()).dropped).toBe('places-elsewhere');
+    });
+
+    it('stays when it names no depicted place', () => {
+      expect(kept(edm({ ...wreck, places: [] })).placeHints).toEqual([{ type: 'text', field: 'title', text: wreck.title }]);
+    });
+
+    it('stays when one of its places is the city, or a region the city lies in', () => {
+      expect(kept(edm({ ...wreck, places: [VLISSINGEN, CITY] })).id).toBe('rijksmuseum:200999');
+      // the museum files some photos made in the city under the country
+      const country = kept(edm({ title: 'Amsterdam, Buikslotermeerplein', places: [{ id: '2301', label: 'Nederland', sameAs: [] }] }));
+      expect(country.placeHints).toEqual([{ type: 'text', field: 'title', text: 'Amsterdam, Buikslotermeerplein' }]);
+      expect(kept(edm({ ...wreck, places: [{ id: '230140', label: 'Noord-Holland', sameAs: [] }] })).id).toBe('rijksmuseum:200999');
+      expect(kept(edm({ ...wreck, places: [{ id: '23026', label: 'Europa', sameAs: [] }] })).id).toBe('rijksmuseum:200999');
+    });
+
+    it('stays when the place list does not say where one of its places is', () => {
+      // a place newer than the list
+      expect(kept(edm({ ...wreck, places: [VLISSINGEN, { id: '23031126', label: 'Westergasfabriek', sameAs: [] }] })).id).toBe('rijksmuseum:200999');
+      // a place in the list without a parent
+      expect(kept(edm({ ...wreck, places: [{ id: '23029884', label: 'Sanquin', sameAs: [] }] })).id).toBe('rijksmuseum:200999');
+      // a place whose parent is not in the list
+      const gap = new Map(PLACES).set('555', { label: 'Ergens', parents: ['556'], sameAs: [] });
+      expect(kept(edm({ ...wreck, places: [{ id: '555', label: 'Ergens', sameAs: [] }] }), ctx({ places: gap })).id).toBe('rijksmuseum:200999');
+      // a list that does not know the city itself says nothing about what lies outside it
+      const noCity = new Map(PLACES);
+      noCity.delete('23029985');
+      expect(kept(edm({ ...wreck, places: [VLISSINGEN] }), ctx({ places: noCity })).id).toBe('rijksmuseum:200999');
+      // no list at all
+      expect(kept(edm({ ...wreck, places: [VLISSINGEN] }), {}).id).toBe('rijksmuseum:200999');
+    });
+
+    it('is the only kind of record this rule drops: the Atlas set and a place in Amsterdam keep a record', () => {
+      expect(kept(edm({ ...wreck, sets: ['260239', '261184'], places: [VLISSINGEN] })).id).toBe('rijksmuseum:200999');
+      expect(kept(edm({ ...wreck, places: [VLISSINGEN, { id: '2306336', label: 'Herengracht', sameAs: [] }] })).id).toBe('rijksmuseum:200999');
+      // without the word there was never a reason to keep it
+      expect(normalizeRecord(edm({ places: [VLISSINGEN] }), ctx()).dropped).toBe('no-amsterdam-evidence');
+    });
+  });
+
+  describe('the Amstel, the Noordzeekanaal and the Schinkel', () => {
+    const amstelHints = [
+      { type: 'wikidata', qid: 'Q185405', label: 'Amstel (rivier)' },
+      { type: 'text', field: 'place-label', text: 'Amstel (rivier)' },
+    ];
+
+    it('give an area hint when the record is in the Atlas set', () => {
+      const record = kept(edm({ sets: ['260239', '261184'], title: 'IJsvermaak', places: [NOORDZEEKANAAL, AMSTEL, SCHINKEL] }));
+      expect(record.placeHints).toEqual([
+        { type: 'wikidata', qid: 'Q119314', label: 'Noordzeekanaal' },
+        { type: 'text', field: 'place-label', text: 'Noordzeekanaal' },
+        ...amstelHints,
+        { type: 'wikidata', qid: 'Q2039670', label: 'Schinkel' },
+        { type: 'text', field: 'place-label', text: 'Schinkel' },
+        { type: 'text', field: 'title', text: 'IJsvermaak' },
+      ]);
+    });
+
+    it('give an area hint when the title names Amsterdam, and then count as a place in the city', () => {
+      const title = 'Gezicht op de Amstel te Amsterdam';
+      const result = normalizeRecord(edm({ title, places: [AMSTEL] }), ctx());
+      expect(result.evidence).toEqual({ place: true, set: false, word: true });
+      expect(result.record?.placeHints).toEqual([...amstelHints, { type: 'text', field: 'title', text: title }]);
+      // also without a place list: the three are known by their place number
+      expect(kept(edm({ title, places: [AMSTEL] }), {}).placeHints).toEqual([...amstelHints, { type: 'text', field: 'title', text: title }]);
+    });
+
+    it('give no hint when only the description names Amsterdam, and are no reason to drop the record', () => {
+      const result = normalizeRecord(edm({ title: 'De Amstel', description: 'Gezicht op de Amstel vanuit het Amstelhotel te Amsterdam.', places: [AMSTEL] }), ctx());
+      expect(result.evidence).toEqual({ place: false, set: false, word: true });
+      expect(result.record?.placeHints).toEqual([{ type: 'text', field: 'title', text: 'De Amstel' }]);
+      // people from Amsterdam somewhere along the river: the title does not name the city
+      const elsewhere = kept(edm({ title: 'Amsterdamse schutters aan de Amstel bij Ouderkerk', places: [AMSTEL] }));
+      expect(elsewhere.placeHints).toEqual([{ type: 'text', field: 'title', text: 'Amsterdamse schutters aan de Amstel bij Ouderkerk' }]);
+    });
+
+    it('are no evidence by themselves', () => {
+      expect(normalizeRecord(edm({ title: 'Amstel bij Abcoude', places: [AMSTEL] }), ctx()).dropped).toBe('no-amsterdam-evidence');
+      expect(normalizeRecord(edm({ title: 'Schepen aan de Schinkel', places: [SCHINKEL, CITY] }), ctx()).dropped).toBe('no-amsterdam-evidence');
+    });
+
+    it('give no hint next to a more exact place in the city: that place speaks for itself', () => {
+      // The placement step ranks a link to an area above a street or building it reads from a
+      // place label, so a water next to "Muiderpoort" would pull the picture off the gate.
+      const gate = { id: '23022953', label: 'Muiderpoort', sameAs: [] };
+      const result = normalizeRecord(edm({ title: 'Gezicht op Amsterdam', places: [AMSTEL, gate] }), ctx());
+      expect(result.record?.placeHints).toEqual([
+        { type: 'wikidata', qid: 'Q1976404', label: 'Muiderpoort' },
+        { type: 'text', field: 'place-label', text: 'Muiderpoort' },
+        { type: 'text', field: 'title', text: 'Gezicht op Amsterdam' },
+      ]);
+      expect(result.evidence).toEqual({ place: true, set: false, word: true });
+      expect(result.water).toBeUndefined();
+      // the same in the Atlas set, with the city itself and a place elsewhere next to it
+      const many = kept(edm({ sets: ['261184'], title: 'Gezicht op de Amstel', places: [HAARLEM, AMSTEL, CITY, { id: '2306336', label: 'Herengracht', sameAs: [] }] }));
+      expect(many.placeHints).toEqual([
+        { type: 'text', field: 'place-label', text: 'Herengracht' },
+        { type: 'text', field: 'title', text: 'Gezicht op de Amstel' },
+      ]);
+    });
+
+    it('give no hint when the record names other places and none of them is in the city', () => {
+      // The Atlas set also holds the villages around the city: this is the river at Ouderkerk.
+      const ouderkerk = { id: '230212', label: 'Ouderkerk aan de Amstel', sameAs: [] };
+      const village = normalizeRecord(edm({ sets: ['261184'], title: 'Gezicht op Ouderkerk aan de Amstel', places: [AMSTEL, ouderkerk] }), ctx());
+      expect(village.record?.placeHints).toEqual([{ type: 'text', field: 'title', text: 'Gezicht op Ouderkerk aan de Amstel' }]);
+      expect(village.evidence).toEqual({ place: false, set: true, word: false });
+      expect(village.water).toBeUndefined();
+      // a place the list does not know says as little for the city: a church in that village, the sea end of the canal
+      const church = { id: '23031500', label: 'Amstelkerk (Ouderkerk aan de Amstel)', sameAs: [] };
+      expect(kept(edm({ sets: ['261184'], title: 'Gezicht op de Amstelkerk', places: [AMSTEL, church] })).placeHints).toEqual([
+        { type: 'text', field: 'title', text: 'Gezicht op de Amstelkerk' },
+      ]);
+      const sea = { id: '23031501', label: 'Noordzee', sameAs: [] };
+      expect(kept(edm({ sets: ['261184'], title: 'Gezicht op de Noordzeesluizen', places: [NOORDZEEKANAAL, sea] })).placeHints).toEqual([
+        { type: 'text', field: 'title', text: 'Gezicht op de Noordzeesluizen' },
+      ]);
+      // also when the title names Amsterdam; the record itself stays, a water is never a reason to drop it
+      const title = 'Gezicht op Amsterdam vanaf de Amsteldijk in Nieuwer-Amstel';
+      const fromOutside = normalizeRecord(edm({ title, places: [AMSTEL, { id: '2302261', label: 'Nieuwer-Amstel', sameAs: [] }] }), ctx());
+      expect(fromOutside.record?.placeHints).toEqual([{ type: 'text', field: 'title', text: title }]);
+      expect(fromOutside.evidence).toEqual({ place: false, set: false, word: true });
+      expect(fromOutside.dropped).toBeUndefined();
+    });
+
+    it('give a hint when the only other depicted place is the city itself, also next to a place elsewhere', () => {
+      const withCity = kept(edm({ sets: ['261184'], title: 'De Amstel', places: [AMSTEL, CITY] }));
+      expect(withCity.placeHints).toEqual([...amstelHints, { type: 'text', field: 'title', text: 'De Amstel' }]);
+      // citizens leave Amsterdam over the Amstel for another town
+      const leaving = kept(edm({ sets: ['261184'], title: 'Uittocht van gewapende burgers', places: [AMSTEL, CITY, HAARLEM] }));
+      expect(leaving.placeHints).toEqual([...amstelHints, { type: 'text', field: 'title', text: 'Uittocht van gewapende burgers' }]);
+      // two waters and nothing else: each counts
+      const two = kept(edm({ sets: ['261184'], title: 'Twee wateren', places: [AMSTEL, SCHINKEL] }));
+      expect(two.placeHints.filter((h) => h.type === 'wikidata')).toHaveLength(2);
+    });
+
+    it('are also known under the second number the museum has for the Amstel and the Noordzeekanaal', () => {
+      const record = kept(
+        edm({ sets: ['261184'], title: 'Twee wateren', places: [{ id: '13047', label: 'Amstel (rivier)', sameAs: [] }, { id: '1301836', label: 'Noordzeekanaal', sameAs: [] }] }),
+      );
+      expect(record.placeHints.filter((h) => h.type === 'wikidata')).toEqual([
+        { type: 'wikidata', qid: 'Q185405', label: 'Amstel (rivier)' },
+        { type: 'wikidata', qid: 'Q119314', label: 'Noordzeekanaal' },
+      ]);
+    });
   });
 
   it('turns the links of a depicted place into hints and strips "(Amsterdam)" from its label', () => {
@@ -454,6 +667,20 @@ describe('mentionsAmsterdam', () => {
     expect(mentionsAmsterdam('Gezicht op Nieuw Amsterdam')).toBe(false);
     expect(mentionsAmsterdam('View of New Amsterdam')).toBe(false);
     expect(mentionsAmsterdam('Nieuw-Amsterdam en Amsterdam')).toBe(true);
+  });
+});
+
+describe('namesAmsterdam', () => {
+  it('wants the name of the city itself, not a word made from it', () => {
+    expect(namesAmsterdam('Gezicht op de Amstel te Amsterdam')).toBe(true);
+    expect(namesAmsterdam('AMSTERDAM. De Amstel')).toBe(true);
+    expect(namesAmsterdam('Amsterdam-Noord')).toBe(true);
+    expect(namesAmsterdam('Amsterdamse schutters aan de Amstel bij Ouderkerk')).toBe(false);
+    expect(namesAmsterdam('Amsterdammers op het ijs')).toBe(false);
+    expect(namesAmsterdam('Fort Nieuw-Amsterdam aan de Surinamerivier')).toBe(false);
+    expect(namesAmsterdam('Amsterdamse schutters trekken Amsterdam uit')).toBe(true);
+    expect(namesAmsterdam('')).toBe(false);
+    expect(namesAmsterdam(undefined)).toBe(false);
   });
 });
 
@@ -597,6 +824,41 @@ describe('isInAmsterdam', () => {
   it('finds the city through a second parent', () => {
     const two = new Map<string, RijksPlace>([['9', { label: 'Sloterdijk', parents: ['230140', '23029985'], sameAs: [] }]]);
     expect(isInAmsterdam({ id: '9', label: 'Sloterdijk' }, two)).toBe(true);
+  });
+});
+
+describe('liesElsewhere', () => {
+  it('is true for a place the list puts somewhere else, at any depth', () => {
+    expect(liesElsewhere(HAARLEM, PLACES)).toBe(true);
+    expect(liesElsewhere(VLISSINGEN, PLACES)).toBe(true);
+    expect(liesElsewhere(MAURITSHUIS, PLACES)).toBe(true);
+  });
+
+  it('is false for the city, places in it, regions around it and the three waters', () => {
+    expect(liesElsewhere(CITY, PLACES)).toBe(false);
+    expect(liesElsewhere({ id: '1301712', label: 'Gouden Bocht' }, PLACES)).toBe(false);
+    expect(liesElsewhere({ id: '230140', label: 'Noord-Holland' }, PLACES)).toBe(false);
+    expect(liesElsewhere({ id: '2301', label: 'Nederland' }, PLACES)).toBe(false);
+    expect(liesElsewhere({ id: '23026', label: 'Europa' }, PLACES)).toBe(false);
+    for (const water of [AMSTEL, NOORDZEEKANAAL, SCHINKEL]) expect(liesElsewhere(water, PLACES)).toBe(false);
+    // a label that names the city wins over the list, as it does for "in Amsterdam"
+    expect(liesElsewhere({ id: '230134', label: 'Haarlemmerpoort (Amsterdam)' }, PLACES)).toBe(false);
+  });
+
+  it('is false when the list does not say where the place is', () => {
+    expect(liesElsewhere({ id: '23031126', label: 'Westergasfabriek' }, PLACES)).toBe(false);
+    expect(liesElsewhere({ id: '23029884', label: 'Sanquin' }, PLACES)).toBe(false);
+    expect(liesElsewhere(HAARLEM, undefined)).toBe(false);
+    // parents that run in a circle never say where the place is
+    const circle = new Map(PLACES).set('1', { label: 'A', parents: ['2'], sameAs: [] }).set('2', { label: 'B', parents: ['1'], sameAs: [] });
+    expect(liesElsewhere({ id: '1', label: 'A' }, circle)).toBe(false);
+    // a place whose parent is not in the list, also when a second parent is
+    expect(liesElsewhere({ id: '3', label: 'C' }, new Map(PLACES).set('3', { label: 'C', parents: ['4'], sameAs: [] }))).toBe(false);
+    expect(liesElsewhere({ id: '3', label: 'C' }, new Map(PLACES).set('3', { label: 'C', parents: ['230134', '4'], sameAs: [] }))).toBe(false);
+    // the list has the city, but not the province above it: it cannot tell what lies around the city
+    const cut = new Map(PLACES);
+    cut.delete('230140');
+    expect(liesElsewhere(VLISSINGEN, cut)).toBe(false);
   });
 });
 
@@ -1039,12 +1301,16 @@ describe('normalizeHarvests', () => {
       live: 5,
       withImage: 5,
       withImagePublicDomain: 4,
+      withImageCc0: 0,
       withImageInCopyright: 1,
       withImageOtherRights: 0,
       notAPicture: 1,
       noAmsterdamEvidence: 0,
+      placesElsewhere: 0,
       kept: 4,
-      keptPublicDomain: 3,
+      keptOpen: 3,
+      keptCc0: 0,
+      keptWithWater: 0,
       keptByKind: { drawing: 2, photo: 1, map: 1 },
       keptDated: 4,
       keptWithPlaceInAmsterdam: 4, // the city itself counted
@@ -1053,6 +1319,57 @@ describe('normalizeHarvests', () => {
     });
     expect(stats.atlasSet.kept).toBe(4);
     expect(stats.all.keptByEvidence).toEqual({ place: 3, set: 4, word: 2 });
+  });
+
+  it('counts CC0 images as open, and asks for their pixel size', async () => {
+    // the photo of the cases page, with the museum's own dedication in place of "in copyright"
+    const cc0Page = CASES.replace('"http://rightsstatements.org/vocab/InC/1.0/"', '"http://creativecommons.org/publicdomain/zero/1.0/"');
+    const atlas = harvestDir('atlas-edm', [PAGE_1, cc0Page]);
+    const stats = await normalizeHarvests({ dirs: [atlas], out: join(dir, 'records', 'rijksmuseum.jsonl.gz'), ctx: ctx() });
+    expect(stats.all).toMatchObject({
+      withImage: 5,
+      withImagePublicDomain: 4,
+      withImageCc0: 1,
+      withImageInCopyright: 0,
+      withImageOtherRights: 0,
+      kept: 4,
+      keptOpen: 4,
+      keptCc0: 1,
+      keptOpenByKind: { drawing: 2, photo: 1, map: 1 },
+      keptOpenDistinctImages: 4,
+    });
+    expect(stats.all.rightsValues).toEqual({ [PUBLIC_DOMAIN_MARK]: 4, [CC0]: 1 });
+    expect([...(await imageIdsToSize([atlas], ctx()))]).toEqual(['gKjUJ', 'NrJmB', 'wmdFa', 'zDYpF']);
+  });
+
+  it('counts the records dropped for places elsewhere and the records that name one of the three waters', async () => {
+    // The photo of the Muiderpoort, taken out of the Atlas set: only the word Amsterdam keeps it.
+    const outsideSet = CASES.replace('<setSpec>261184</setSpec>', '<setSpec>260239</setSpec>').replace(
+      '<dcterms:isPartOf rdf:resource="https://id.rijksmuseum.nl/261184"/>',
+      '<dcterms:isPartOf rdf:resource="https://id.rijksmuseum.nl/260239"/>',
+    );
+    expect(byNumber(parseOaiPage(outsideSet), '200897853').sets).toEqual(['260239']);
+    const out = join(dir, 'records', 'rijksmuseum.jsonl.gz');
+    const ids = async (): Promise<string[]> => {
+      const found: string[] = [];
+      for await (const r of readJsonl<ImageRecord>(out)) found.push(r.id);
+      return found;
+    };
+
+    // with a place list that puts that gate in Haarlem the record goes
+    const gateInHaarlem = new Map(PLACES).set('23022953', { label: 'Muiderpoort', parents: ['230134'], sameAs: [] });
+    const dropped = await normalizeHarvests({ dirs: [harvestDir('one', [outsideSet])], out, ctx: ctx({ places: gateInHaarlem }) });
+    expect(await ids()).toEqual(['rijksmuseum:200858372']);
+    expect(dropped.all).toMatchObject({ kept: 1, placesElsewhere: 1, noAmsterdamEvidence: 0, keptOnlyByWord: 0, keptWithWater: 0 });
+    expect(dropped.atlasSet.placesElsewhere).toBe(0);
+
+    // the same record with the Amstel as its place: the title names Amsterdam, so the river counts
+    const onTheAmstel = outsideSet.replaceAll('https://id.rijksmuseum.nl/23022953', 'https://id.rijksmuseum.nl/230211');
+    const water = await normalizeHarvests({ dirs: [harvestDir('two', [onTheAmstel])], out, ctx: ctx() });
+    expect(await ids()).toEqual(['rijksmuseum:200897853', 'rijksmuseum:200858372']);
+    expect(water.all).toMatchObject({ kept: 2, placesElsewhere: 0, keptOnlyByWord: 0, keptWithWater: 1, keptWithSpecificPlace: 1 });
+    expect(water.all.keptByEvidence).toEqual({ place: 1, set: 1, word: 2 });
+    expect(water.depictedPlaces).toMatchObject({ distinct: 1, inAmsterdamByParents: 0, waters: 1, elsewhere: 0, unknown: 0 });
   });
 
   it('reads only complete pages of a harvest that is still running, and counts a record once over two harvests', async () => {

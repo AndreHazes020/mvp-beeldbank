@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ImageRecord, Kind, SaleBlock, Settings, SizeCode, SourceId } from '../../src/schema.ts';
-import { classify, loadHandChecked, parseIdList } from '../../src/rules/rights.ts';
+import { classify, lastFreeDeathYear, loadHandChecked, parseIdList } from '../../src/rules/rights.ts';
 import { passingSizes } from '../../src/rules/sharpness.ts';
 
 const PUBLIC_DOMAIN_MARK = 'https://creativecommons.org/publicdomain/mark/1.0/';
@@ -32,7 +32,7 @@ function record(over: Partial<ImageRecord> = {}): ImageRecord {
   };
 }
 
-interface Ctx { settings: Settings; sensitive: boolean; sizes: SizeCode[]; handChecked: Set<string>; joinedCommons: boolean }
+interface Ctx { settings: Settings; sensitive: boolean; sizes: SizeCode[]; handChecked: Set<string>; joinedCommons: boolean; buildYear?: number }
 
 function ctx(r: ImageRecord, over: Partial<Ctx> = {}): Ctx {
   return {
@@ -164,6 +164,11 @@ describe('classify: groups', () => {
     }
   });
 
+  it('goes by the open flag the source set, whatever the open value is: CC0 on a Rijksmuseum image', () => {
+    const r = record({ rightsRaw: 'https://creativecommons.org/publicdomain/zero/1.0/', licenseShort: 'CC0' });
+    expect(classify(r, ctx(r))).toEqual({ group: 1, forSale: true, saleBlockedBy: [] });
+  });
+
   it('puts an archive record without the mark in group 3', () => {
     const r = archiveOnly({ rightsRaw: 'Stadsarchief Amsterdam', rightsOpen: false, licenseShort: undefined });
     expect(classify(r, ctx(r))).toEqual({ group: 3, forSale: false, saleBlockedBy: ['not-open'] });
@@ -283,6 +288,22 @@ describe('classify: what blocks a sale in group 1', () => {
       expect(classify(r, ctx(r)).saleBlockedBy).toEqual(['after-1945-unchecked']);
     });
 
+    it('wants every year the record carries to lie before 1946', () => {
+      // Years the wrong way round: the first year is the later one, and it is after 1945.
+      const reversed = photo({ yearFrom: 1960, yearTo: 1930 });
+      expect(classify(reversed, ctx(reversed))).toEqual({ group: 1, forSale: false, saleBlockedBy: ['after-1945-unchecked'] });
+      // One end that is no number does not let the other end speak for the photo.
+      const halfBroken = photo({ yearFrom: Number.NaN, yearTo: 1930 });
+      expect(classify(halfBroken, ctx(halfBroken)).saleBlockedBy).toEqual(['after-1945-unchecked']);
+      const halfText = photo({ yearFrom: '1960' as unknown as number, yearTo: 1930 });
+      expect(classify(halfText, ctx(halfText)).saleBlockedBy).toEqual(['after-1945-unchecked']);
+      // One year alone, before 1946, is still enough.
+      const onlyFirst = photo({ yearFrom: 1930, yearTo: undefined });
+      expect(classify(onlyFirst, ctx(onlyFirst)).forSale).toBe(true);
+      const onlyLast = photo({ yearFrom: undefined, yearTo: 1930 });
+      expect(classify(onlyLast, ctx(onlyLast)).forSale).toBe(true);
+    });
+
     it('sells a photo that is on the hand-checked list', () => {
       const r = photo({ yearFrom: 1951, yearTo: 1951 });
       expect(classify(r, ctx(r, { handChecked: new Set([r.id]) }))).toEqual({ group: 1, forSale: true, saleBlockedBy: [] });
@@ -298,20 +319,149 @@ describe('classify: what blocks a sale in group 1', () => {
       });
     });
 
-    it('blocks a postcard the same way and leaves the other kinds alone', () => {
+    it('blocks a postcard the same way, and every other kind that is dated 1946 or later', () => {
       const postcard = photo({ kind: 'postcard', yearFrom: 1955, yearTo: 1955 });
       expect(classify(postcard, ctx(postcard)).saleBlockedBy).toEqual(['after-1945-unchecked']);
+      // After the audit: a poster of 1991 or a print of 1950 is as new as a photo of those years.
       const others: Kind[] = ['print', 'map', 'poster', 'drawing', 'building-drawing', 'painting', 'other'];
       for (const kind of others) {
-        const r = photo({ kind, yearFrom: 1955, yearTo: 1955 });
+        const late = photo({ kind, yearFrom: 1955, yearTo: 1955 });
+        expect(classify(late, ctx(late)), kind).toEqual({ group: 1, forSale: false, saleBlockedBy: ['after-1945-unchecked'] });
+        expect(classify(late, ctx(late, { handChecked: new Set([late.id]) })), kind).toEqual({ group: 1, forSale: true, saleBlockedBy: [] });
+        const early = photo({ kind, yearFrom: 1930, yearTo: 1945 });
+        expect(classify(early, ctx(early)), kind).toEqual({ group: 1, forSale: true, saleBlockedBy: [] });
+        const range = photo({ kind, yearFrom: 1930, yearTo: 1950 });
+        expect(classify(range, ctx(range)).saleBlockedBy, kind).toEqual(['after-1945-unchecked']);
+        const oneEnd = photo({ kind, yearFrom: 1991, yearTo: undefined });
+        expect(classify(oneEnd, ctx(oneEnd)).saleBlockedBy, kind).toEqual(['after-1945-unchecked']);
+      }
+    });
+
+    it('does not take a last year from before photography for proof that a photo is old', () => {
+      // A photo of a painting carries the years of the painting: when the photo was made is not known.
+      const ofPainting = photo({ yearFrom: 1667, yearTo: 1670 });
+      expect(classify(ofPainting, ctx(ofPainting)).saleBlockedBy).toEqual(['after-1945-unchecked']);
+      const typingError = photo({ kind: 'postcard', yearFrom: 1830, yearTo: 1830 });
+      expect(classify(typingError, ctx(typingError)).saleBlockedBy).toEqual(['after-1945-unchecked']);
+      expect(classify(ofPainting, ctx(ofPainting, { handChecked: new Set([ofPainting.id]) })).forSale).toBe(true);
+      // A range that ends after 1839 can be the photo, and a print of 1667 is a print of 1667.
+      const range = photo({ yearFrom: 1826, yearTo: 1885 });
+      expect(classify(range, ctx(range)).forSale).toBe(true);
+      const first = photo({ yearFrom: 1839, yearTo: 1839 });
+      expect(classify(first, ctx(first)).forSale).toBe(true);
+      const print = photo({ kind: 'print', yearFrom: 1667, yearTo: 1670 });
+      expect(classify(print, ctx(print)).forSale).toBe(true);
+    });
+
+    it('blocks a photo or postcard without a date: it cannot be shown to be older', () => {
+      const r = photo({ yearFrom: undefined, yearTo: undefined });
+      expect(classify(r, ctx(r))).toEqual({ group: 1, forSale: false, saleBlockedBy: ['after-1945-unchecked'] });
+      const postcard = photo({ kind: 'postcard', yearFrom: undefined, yearTo: undefined });
+      expect(classify(postcard, ctx(postcard))).toEqual({ group: 1, forSale: false, saleBlockedBy: ['after-1945-unchecked'] });
+      // The same holds for the Rijksmuseum and for an archive photo joined to its Commons file.
+      const museum = record({ kind: 'photo', yearFrom: undefined, yearTo: undefined });
+      expect(classify(museum, ctx(museum))).toEqual({ group: 1, forSale: false, saleBlockedBy: ['after-1945-unchecked'] });
+      const joined = joinedArchive({ yearFrom: undefined, yearTo: undefined });
+      expect(classify(joined, ctx(joined, { joinedCommons: true }))).toEqual({
+        group: 1,
+        forSale: false,
+        saleBlockedBy: ['after-1945-unchecked'],
+      });
+    });
+
+    it('sells an undated photo that is on the hand-checked list', () => {
+      const r = photo({ yearFrom: undefined, yearTo: undefined });
+      expect(classify(r, ctx(r, { handChecked: new Set([r.id]) }))).toEqual({ group: 1, forSale: true, saleBlockedBy: [] });
+    });
+
+    it('leaves the other kinds without a date alone', () => {
+      const others: Kind[] = ['print', 'map', 'poster', 'drawing', 'building-drawing', 'painting', 'other'];
+      for (const kind of others) {
+        const r = photo({ kind, yearFrom: undefined, yearTo: undefined });
         expect(classify(r, ctx(r)), kind).toEqual({ group: 1, forSale: true, saleBlockedBy: [] });
       }
     });
 
-    it('does not block a photo without a date by this rule', () => {
-      const r = photo({ yearFrom: undefined, yearTo: undefined });
-      expect(classify(r, ctx(r))).toEqual({ group: 1, forSale: true, saleBlockedBy: [] });
+    it('does not take a year that is no number for proof of age', () => {
+      const r = photo({ yearFrom: Number.NaN, yearTo: Number.NaN });
+      expect(classify(r, ctx(r)).saleBlockedBy).toEqual(['after-1945-unchecked']);
+      const text = photo({ yearFrom: '1900' as unknown as number, yearTo: '1900' as unknown as number });
+      expect(classify(text, ctx(text)).saleBlockedBy).toEqual(['after-1945-unchecked']);
     });
+
+    it('takes a photo with a year before 1400 for undated, whether or not the source dropped that year', () => {
+      // 1069 on a photo is a typing error; it does not show that the photo is from before 1946.
+      const r = photo({ yearFrom: 1069, yearTo: 1069 });
+      expect(classify(r, ctx(r))).toEqual({ group: 1, forSale: false, saleBlockedBy: ['after-1945-unchecked'] });
+      const postcard = photo({ kind: 'postcard', yearFrom: 1190, yearTo: 1190 });
+      expect(classify(postcard, ctx(postcard)).saleBlockedBy).toEqual(['after-1945-unchecked']);
+      const halfWrong = photo({ yearFrom: 1085, yearTo: 1935 });
+      expect(classify(halfWrong, ctx(halfWrong)).saleBlockedBy).toEqual(['after-1945-unchecked']);
+      // A print can be that old. A photo of an old painting dated by the painting keeps its years,
+      // but since the audit they do not show that the photo itself is from before 1946.
+      const print = photo({ kind: 'print', yearFrom: 1069, yearTo: 1069 });
+      expect(classify(print, ctx(print)).forSale).toBe(true);
+      const ofPainting = photo({ yearFrom: 1650, yearTo: 1650 });
+      expect(classify(ofPainting, ctx(ofPainting)).saleBlockedBy).toEqual(['after-1945-unchecked']);
+    });
+
+    it('lists the block after the other blocks for an undated photo as well', () => {
+      const r = photo({ yearFrom: undefined, yearTo: undefined, printUrl: undefined, width: 300, height: 200 });
+      expect(classify(r, ctx(r)).saleBlockedBy).toEqual(['no-print-file', 'not-sharp', 'after-1945-unchecked']);
+    });
+  });
+});
+
+describe('classify: a maker who died less than 70 years ago, by the death year on the record', () => {
+  it('blocks the sale in 2026 for a death year of 1956 or later, and not for 1955', () => {
+    const free = record({ makers: ['Herman Misset'], makerDeathYear: 1955 });
+    expect(classify(free, ctx(free, { buildYear: 2026 }))).toEqual({ group: 1, forSale: true, saleBlockedBy: [] });
+    const held = record({ makers: ['Herman Misset'], makerDeathYear: 1956 });
+    expect(classify(held, ctx(held, { buildYear: 2026 }))).toEqual({ group: 1, forSale: false, saleBlockedBy: ['maker-rights'] });
+    const later = record({ makers: ['Herman Misset'], makerDeathYear: 1958 });
+    expect(classify(later, ctx(later, { buildYear: 2026 })).saleBlockedBy).toEqual(['maker-rights']);
+  });
+
+  it('moves with the year of the build: a maker who died in 1958 is free from 2029', () => {
+    const r = record({ makerDeathYear: 1958 });
+    expect(classify(r, ctx(r, { buildYear: 2028 })).forSale).toBe(false);
+    expect(classify(r, ctx(r, { buildYear: 2029 })).forSale).toBe(true);
+    expect(lastFreeDeathYear(2026)).toBe(1955);
+    expect(lastFreeDeathYear(2029)).toBe(1958);
+  });
+
+  it('uses the year of today when the build gives none', () => {
+    const r = record({ makerDeathYear: new Date().getFullYear() - 10 });
+    expect(classify(r, ctx(r)).saleBlockedBy).toEqual(['maker-rights']);
+    const old = record({ makerDeathYear: 1700 });
+    expect(classify(old, ctx(old)).forSale).toBe(true);
+  });
+
+  it('holds for a joined archive record and for a Commons file as well', () => {
+    const joined = joinedArchive({ kind: 'drawing', yearFrom: 1920, yearTo: 1920, makerDeathYear: 1958 });
+    expect(classify(joined, ctx(joined, { joinedCommons: true, buildYear: 2026 })).saleBlockedBy).toEqual(['maker-rights']);
+    const file = record({ source: 'commons-saa', sourceId: '141102563', rightsRaw: 'Public domain', makerDeathYear: 1989 });
+    expect(classify(file, ctx(file, { buildYear: 2026 })).saleBlockedBy).toEqual(['maker-rights']);
+  });
+
+  it('lists the block last, and is lifted by the hand-checked list like the check on the year', () => {
+    const r = record({ kind: 'photo', yearFrom: 1950, yearTo: 1950, makerDeathYear: 1960 });
+    expect(classify(r, ctx(r, { sensitive: true, buildYear: 2026 })).saleBlockedBy).toEqual(['sensitive', 'after-1945-unchecked', 'maker-rights']);
+    expect(classify(r, ctx(r, { handChecked: new Set([r.id]), buildYear: 2026 }))).toEqual({ group: 1, forSale: true, saleBlockedBy: [] });
+  });
+
+  it('does not act without a death year, or on one that is no number', () => {
+    const none = record({ makers: ['Anoniem'] });
+    expect(classify(none, ctx(none, { buildYear: 2026 })).forSale).toBe(true);
+    const bad = record({ makerDeathYear: Number.NaN });
+    expect(classify(bad, ctx(bad, { buildYear: 2026 })).forSale).toBe(true);
+  });
+
+  it('changes nothing in groups 2 and 3: they have their one reason', () => {
+    const archive = record({ source: 'saa', rightsRaw: 'Auteursrechtvrij', printUrl: undefined, makerDeathYear: 1979 });
+    expect(classify(archive, ctx(archive, { buildYear: 2026 }))).toEqual({ group: 2, forSale: false, saleBlockedBy: ['no-print-file'] });
+    const closed = record({ rightsOpen: false, makerDeathYear: 1979 });
+    expect(classify(closed, ctx(closed, { buildYear: 2026 }))).toEqual({ group: 3, forSale: false, saleBlockedBy: ['not-open'] });
   });
 });
 
@@ -324,7 +474,7 @@ describe('classify: for sale and blocks always agree', () => {
         for (const joinedCommons of [true, false]) {
           for (const settings of [SETTINGS_ON, SETTINGS_OFF]) {
             for (const sensitive of [true, false]) {
-              for (const year of [1900, 1960]) {
+              for (const year of [1900, 1960, undefined]) {
                 for (const printUrl of [undefined, 'https://example.org/file.jpg']) {
                   const r = record({ source, kind: 'photo', rightsOpen, yearFrom: year, yearTo: year, printUrl });
                   const result = classify(r, ctx(r, { joinedCommons, settings, sensitive }));
@@ -332,6 +482,8 @@ describe('classify: for sale and blocks always agree', () => {
                   if (result.forSale) expect(result.group).toBe(1);
                   if (result.group === 3) expect(result.saleBlockedBy).toEqual(['not-open']);
                   if (!rightsOpen) expect(result.group).toBe(3);
+                  // A photo is sold only with a year that shows it is from before 1946.
+                  if (result.forSale) expect(year).toBe(1900);
                   n++;
                 }
               }
@@ -340,7 +492,7 @@ describe('classify: for sale and blocks always agree', () => {
         }
       }
     }
-    expect(n).toBe(6 * 2 * 2 * 2 * 2 * 2 * 2);
+    expect(n).toBe(6 * 2 * 2 * 2 * 2 * 3 * 2);
   });
 
   it('does not change the record or the list it is given', () => {

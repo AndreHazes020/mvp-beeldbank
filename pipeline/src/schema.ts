@@ -43,17 +43,19 @@ export interface ImageRecord {
 }
 
 export interface Placement {
-  precision: 'address' | 'street';
-  method: 'hisgis' | 'housenumber-hist' | 'housenumber-bag' | 'building' | 'coords' | 'street';
-  lon: number;                // WGS84; for 'street' a representative point on the primary street
+  precision: 'address' | 'street' | 'area';
+  method: 'hisgis' | 'housenumber-hist' | 'housenumber-bag' | 'building' | 'coords' | 'street' | 'area';
+  lon: number;                // WGS84; for 'street' a representative point on the primary street, for 'area' the area's own point
   lat: number;
   streetUris: string[];       // every Adamlink street the image is linked to, primary first
+  areaKey?: string;           // precision 'area': stable key of the water, neighbourhood or other area ('wd:Q...' or an Adamlink URI)
+  areaName?: string;          // precision 'area': name to show
   houseNumber?: string;
   pointCount?: number;        // hisgis: number of linked points
   spreadM?: number;           // hisgis: largest distance from the centroid, metres
 }
 
-export type SaleBlock = 'not-open' | 'no-print-file' | 'not-sharp' | 'sensitive' | 'after-1945-unchecked' | 'setting-off';
+export type SaleBlock = 'not-open' | 'no-print-file' | 'not-sharp' | 'sensitive' | 'after-1945-unchecked' | 'maker-rights' | 'setting-off';
 
 export interface PlacedImage extends ImageRecord {
   placement?: Placement;

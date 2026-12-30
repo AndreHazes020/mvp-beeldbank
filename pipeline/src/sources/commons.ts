@@ -10,6 +10,9 @@
  *   fetch:commons-rce   the same for the third set
  *   normalize:commons   everything on disk to data/work/records/commons-*.jsonl.gz
  *
+ * A listing that comes from a search is asked oldest file first, so that its order does not shift
+ * between two pages. A listing that was started before that goes on in the order it was started in.
+ *
  * Arguments of the fetch stages: --max-requests=N (answers taken in this run),
  * --per-listing=N (answers per category or letter in this run), --limit=N (files per request,
  * default 100), --no-outside, --no-wikitext.
@@ -26,7 +29,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import { RAW, WORK } from '../config.ts';
 import { openJsonlWriter, writeFileAtomic } from '../lib/files.ts';
 import { HostOnHoldError, HttpError, RefusedHostError, politeFetch } from '../lib/http.ts';
-import { yearsFromFreeText } from '../rules/dates.ts';
+import { yearsFromFreeText, yearsWithoutTypingError } from '../rules/dates.ts';
 import { kindFromCommons } from '../rules/kind.ts';
 import type { ImageRecord, PlaceHint, SourceId, YearRange } from '../schema.ts';
 
@@ -150,6 +153,29 @@ export function extractArchiveUuid(o: { credit?: string; description?: string })
 const ARCHIVE_NAMED = /beeldbank\.amsterdam\.nl|archief\.amsterdam|stadsarchief\.amsterdam\.nl/i;
 const ARCHIVE_NAMED_IN_PAGE_TEXT = /beeldbank\.amsterdam\.nl|archief\.amsterdam|stadsarchief\.amsterdam\.nl|Institution:Stadsarchief Amsterdam/i;
 
+/**
+ * The archive written out in words, for files that give no link to it: today's name, the name it
+ * had before ("Gemeentearchief", also as two words) and the English names.
+ */
+const ARCHIVE_NAME = String.raw`(?:(?:Stadsarchief|Gemeente[- ]?archief)(?: van)? Amsterdam|Amsterdam (?:City|Municipal) Archives?|(?:City|Municipal) Archives?(?: of)? Amsterdam)`;
+/** In the source line the name says where the file comes from: "Beeldbank Stadsarchief Amsterdam OSIM00007000678". */
+const ARCHIVE_IN_WORDS = new RegExp(String.raw`(?<![\p{L}])${ARCHIVE_NAME}(?![\p{L}])`, 'iu');
+/**
+ * In a description the name alone can be what the picture shows (a photo of the building, a
+ * press photo of its opening) or where a work went later ("geschonken aan het Stadsarchief
+ * Amsterdam"). There it counts only where it is given as the holder of the picture:
+ * "Instelling: Stadsarchief Amsterdam", "Bron: ...", "(foto Collectie Stadsarchief Amsterdam)",
+ * and the caption form "Amsterdam, Stadsarchief Amsterdam, collectie tekeningen en prenten".
+ */
+const ARCHIVE_AS_HOLDER = new RegExp(String.raw`(?<![\p{L}])(?:(?:Instelling|Bron|Collectie)\s*:?|Amsterdam,)\s*${ARCHIVE_NAME}(?![\p{L}])`, 'iu');
+
+/** Does the file name the archive as its source: by a link to one of its sites, or in words only? */
+function namesTheArchive(o: { creditHtml?: string; descriptionHtml?: string; wikitext?: string }): boolean {
+  if (ARCHIVE_NAMED.test(o.creditHtml ?? '') || ARCHIVE_NAMED.test(o.descriptionHtml ?? '') || ARCHIVE_NAMED_IN_PAGE_TEXT.test(o.wikitext ?? '')) return true;
+  // Words are looked for in what a reader sees, not in the addresses of links.
+  return ARCHIVE_IN_WORDS.test(htmlToText(o.creditHtml)) || ARCHIVE_AS_HOLDER.test(htmlToLines(o.descriptionHtml).join('\n'));
+}
+
 // ---------------------------------------------------------------------------------------------
 // Licence
 
@@ -220,18 +246,26 @@ function surnameLast(name: string, hadNote: boolean): string {
  * Display names from the field "Artist": without HTML and hidden text, several makers split,
  * placeholders dropped, and the latest year of death that a note in brackets gives.
  */
+/**
+ * The latest year of death that a note in brackets gives behind a name: "Misset, H.M.J. (Herman;
+ * 1875-1958)". Years in brackets are a life span for a person; for a firm they say when it
+ * existed, so a text that names a firm gives none.
+ */
+function deathYearIn(text: string): number | undefined {
+  if (FIRM_NAME.test(htmlToText(text))) return undefined;
+  let deathYear: number | undefined;
+  for (const m of decodeEntities(text).matchAll(/\((?:[^()]*?[\s,])?(\d{4})\s*[-–]\s*(\d{4})\)/g)) {
+    const born = Number(m[1]);
+    const died = Number(m[2]);
+    if (born >= 1300 && died - born >= 15 && died - born <= 110 && died <= 2026) deathYear = Math.max(deathYear ?? 0, died);
+  }
+  return deathYear;
+}
+
 export function makersFromArtist(html: string | undefined): { makers: string[]; deathYear?: number } {
   if (typeof html !== 'string' || html.trim() === '') return { makers: [] };
 
-  // Years in brackets are a life span for a person; for a firm they say when it existed.
-  let deathYear: number | undefined;
-  if (!FIRM_NAME.test(htmlToText(html))) {
-    for (const m of decodeEntities(html).matchAll(/\((?:[^()]*?[\s,])?(\d{4})\s*[-–]\s*(\d{4})\)/g)) {
-      const born = Number(m[1]);
-      const died = Number(m[2]);
-      if (born >= 1300 && died - born >= 15 && died - born <= 110 && died <= 2026) deathYear = Math.max(deathYear ?? 0, died);
-    }
-  }
+  const deathYear = deathYearIn(html);
 
   const makers: string[] = [];
   const add = (name: string): void => {
@@ -400,12 +434,19 @@ function isOfAmsterdam(source: SourceId, o: { title: string; caption: string; ca
   return saysAmsterdam(o.title) || saysAmsterdam(o.caption) || names.some(saysAmsterdam);
 }
 
-function widest(a: YearRange, b: YearRange): YearRange {
-  const from = [a.yearFrom, b.yearFrom].filter((y): y is number => typeof y === 'number');
-  const to = [a.yearTo, b.yearTo].filter((y): y is number => typeof y === 'number');
-  if (from.length === 0 || to.length === 0) return {};
-  return { yearFrom: Math.min(...from), yearTo: Math.max(...to) };
+function hasBothYears(years: YearRange): boolean {
+  return typeof years.yearFrom === 'number' && typeof years.yearTo === 'number';
 }
+
+/** A clock time in a date field: "2016-06-09 16:16:26" is the moment a scanner or camera saved the file. */
+const CLOCK_TIME = /\d{1,2}:\d{2}:\d{2}|\d{4}-\d{2}-\d{2}[T ]\d{1,2}:\d{2}/;
+
+/**
+ * "voor 1946" and "voor 1948" as the whole date field: the upload of the archive's files wrote
+ * the year 70 years before the upload there, as the ground for the public-domain label. It says
+ * nothing about the year of the picture (a building that burned down in 1929 got "voor 1948").
+ */
+const LICENCE_GROUND = /^\s*voor\s+194[68]\s*$/i;
 
 function encodeFileName(name: string): string {
   return encodeURIComponent(name.replace(/ /g, '_')).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
@@ -440,25 +481,39 @@ export function recordFromPage(page: any, set: CommonsSet): ImageRecord | null {
   let source: SourceId;
   if (set === 'na') source = 'commons-na';
   else if (set === 'rce') source = 'commons-rce';
-  else if (ARCHIVE_NAMED.test(creditHtml ?? '') || ARCHIVE_NAMED.test(descriptionHtml ?? '') || ARCHIVE_NAMED_IN_PAGE_TEXT.test(wikitext ?? '')) source = 'commons-saa';
+  else if (namesTheArchive({ creditHtml, descriptionHtml, wikitext })) source = 'commons-saa';
   else source = 'commons-other';
 
   const licence = licenceOf(em);
   const rightsRaw = htmlToText(metaValue(em, 'LicenseShortName')) || htmlToText(metaValue(em, 'License'));
-  const { makers, deathYear } = makersFromArtist(metaValue(em, 'Artist'));
-
-  // The date field of the page, and the date line of the description block when there is one.
-  // The archive's own line is often wider ("1900 ca. t/m 1917 ca." where the field says 1900):
-  // the widest range of the two is kept, so no year the source names is lost.
-  const dateField = htmlToText(metaValue(em, 'DateTimeOriginal'));
-  const dateLine = (text.fields.get('Datering') ?? text.fields.get('Datum'))?.[0] ?? '';
-  const years = widest(dateField ? yearsFromFreeText(dateField) : {}, dateLine ? yearsFromFreeText(dateLine) : {});
-  const dateText = dateLine || dateField;
+  const { makers, deathYear: deathYearOfArtist } = makersFromArtist(metaValue(em, 'Artist'));
+  // The maker line of the archive's description block gives life years where the field "Artist"
+  // has the bare name: "Vervaardiger Misset, H.M.J. (Herman; 1875-1958)". Only that line is read:
+  // the block also holds the life years of a person portrayed.
+  const deathYears = (text.fields.get('Vervaardiger') ?? []).map(deathYearIn).filter((year): year is number => year !== undefined);
+  if (deathYearOfArtist !== undefined && makers.length > 0) deathYears.push(deathYearOfArtist);
+  const deathYear = deathYears.length > 0 ? Math.max(...deathYears) : undefined;
 
   const categories: string[] = (Array.isArray(page.categories) ? page.categories : [])
     .filter((c: any) => c && typeof c.title === 'string' && c.hidden !== true)
     .map((c: any) => c.title as string);
   const kind = kindFromCommons({ documentType: text.fields.get('Documenttype')?.[0], categories, mime });
+
+  // The date line of the description block when it gives years, else the date field of the page.
+  // The line is the archive's own and often wider ("1900 ca. t/m 1917 ca." where the field says
+  // 1900); the wording that is kept is the one the years come from, so the two always agree.
+  // The field gives no date when it is the moment of a scan (it carries a clock time) or the
+  // ground for the licence (see `LICENCE_GROUND`).
+  // "voor 1900" and "na 1906" are read by the shared rule: 25 years to the open side. The kind is
+  // known here and not there, so the check on a year that is a typing error is made here: a photo
+  // or postcard whose range reaches back before 1400 stays undated. Its wording is kept below.
+  const dateField = htmlToText(metaValue(em, 'DateTimeOriginal'));
+  const dateLine = (text.fields.get('Datering') ?? text.fields.get('Datum'))?.[0] ?? '';
+  const fromLine = dateLine ? yearsFromFreeText(dateLine) : {};
+  const fromField = dateField && !CLOCK_TIME.test(dateField) && !LICENCE_GROUND.test(dateField) ? yearsFromFreeText(dateField) : {};
+  const lineDates = hasBothYears(fromLine);
+  const years = yearsWithoutTypingError(kind, lineDates ? fromLine : fromField);
+  const dateText = lineDates ? dateLine : hasBothYears(fromField) ? dateField : dateLine || dateField;
 
   const placeHints: PlaceHint[] = [];
   for (const c of Array.isArray(page.coordinates) ? page.coordinates : []) {
@@ -498,7 +553,7 @@ export function recordFromPage(page: any, set: CommonsSet): ImageRecord | null {
     placeHints,
   };
   if (description !== '') record.description = description;
-  if (deathYear !== undefined && makers.length > 0) record.makerDeathYear = deathYear;
+  if (deathYear !== undefined) record.makerDeathYear = deathYear;
   if (years.yearFrom !== undefined && years.yearTo !== undefined) {
     record.yearFrom = years.yearFrom;
     record.yearTo = years.yearTo;
@@ -586,6 +641,21 @@ const SEARCH_SETS: Record<'na' | 'rce', { key: string; search: string }[]> = {
 };
 /** A search pages through this many results and no further. */
 const SEARCH_WINDOW = 10_000;
+/**
+ * The order a search listing is asked in: oldest file first. The search's own order (best match
+ * first) can shift between two pages of a listing that takes hours, and files are then skipped
+ * or repeated without any error. The moment a file page was made does not change.
+ */
+const SEARCH_ORDER = 'create_timestamp_asc';
+
+/**
+ * The request of one search listing: contract 1.1 (e) as a generator, with the file props of (b).
+ * Without `ordered` it is, key for key, the request this code made before it asked for an order;
+ * the state.json of a listing started then holds exactly that text.
+ */
+function searchListingParams(search: string, ordered: boolean): Record<string, string> {
+  return { action: 'query', generator: 'search', gsrsearch: search, gsrnamespace: '6', ...(ordered ? { gsrsort: SEARCH_ORDER } : {}), ...FILE_PROPS };
+}
 /** First characters of a file name, the likely ones first: counting stops when every hit is accounted for. */
 const FIRST_CHARS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789', "'", '"', '(', '[', 'É', 'Ö', 'Ü', 'Å'];
 const SECOND_CHARS = [...'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789', '.', ',', '-', "'", '(', 'é', 'ë', 'ö', 'ü'];
@@ -872,6 +942,20 @@ export class CommonsHarvester {
     );
   }
 
+  /**
+   * The files a search finds, in the stable order. A listing that has saved pages from before the
+   * order was asked for goes on as it was started, up to its last page: its continue token is a
+   * place in the old order, and another order from there on would skip some files and repeat
+   * others. A complete listing is never asked again, so it keeps the pages it has.
+   */
+  private searchListing(dir: string, label: string, search: string): Promise<'done' | 'stopped'> {
+    const unordered = searchListingParams(search, false);
+    const saved = readJsonFile<ListingState>(join(dir, 'state.json'));
+    const startedUnordered = saved !== undefined && saved.query === JSON.stringify(unordered);
+    if (startedUnordered && !saved.done) this.log(`  ${label}: started before a stable order was asked for, goes on in the order it was started in`);
+    return this.listing(dir, label, startedUnordered ? unordered : searchListingParams(search, true), 'gsrlimit');
+  }
+
   // -------------------------------------------------------------------------------------------
   // Set 1: the category tree of the archive
 
@@ -948,8 +1032,7 @@ export class CommonsHarvester {
 
     if (parts.outsideTree !== false && complete) {
       const dir = join(this.rawDir, 'saa', 'search', 'outside-tree');
-      const params = { action: 'query', generator: 'search', gsrsearch: OUTSIDE_TREE_SEARCH, gsrnamespace: '6', ...FILE_PROPS };
-      if ((await this.listing(dir, 'files outside the tree that link to the archive', params, 'gsrlimit')) === 'stopped') complete = false;
+      if ((await this.searchListing(dir, 'files outside the tree that link to the archive', OUTSIDE_TREE_SEARCH)) === 'stopped') complete = false;
     }
 
     if (parts.wikitext !== false && complete) {
@@ -1040,8 +1123,7 @@ export class CommonsHarvester {
         if (hits <= 0 || split.has(prefix)) continue;
         listings++;
         const dir = join(this.rawDir, set, 'files', `${key}-${slug(`prefix ${prefix}`)}`);
-        const params = { action: 'query', generator: 'search', gsrsearch: `${search} prefix:File:${prefix}`, gsrnamespace: '6', ...FILE_PROPS };
-        if ((await this.listing(dir, `${set} ${key} "${prefix}" (${hits})`, params, 'gsrlimit')) === 'done') listingsDone++;
+        if ((await this.searchListing(dir, `${set} ${key} "${prefix}" (${hits})`, `${search} prefix:File:${prefix}`)) === 'done') listingsDone++;
         else complete = false;
       }
     }

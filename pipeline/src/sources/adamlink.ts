@@ -17,7 +17,7 @@ import { RAW, REFUSED_HOSTS, WORK, hostIsUnder } from '../config.ts';
 import { openJsonlWriter, readLines, writeFileAtomic } from '../lib/files.ts';
 import { politeFetch } from '../lib/http.ts';
 import { type Term, type Triple, parseTripleLine } from '../lib/ntriples.ts';
-import { yearsFromFreeText, yearsFromIsoRange } from '../rules/dates.ts';
+import { FIRST_YEAR_ON_A_PHOTO, yearsFromFreeText, yearsFromIsoRange, yearsWithoutTypingError } from '../rules/dates.ts';
 import { kindFromAat } from '../rules/kind.ts';
 import type { ImageRecord, Kind, PlaceHint, SourceId, YearRange } from '../schema.ts';
 
@@ -439,6 +439,16 @@ function hasPlaceIri(iris: string[]): boolean {
 
 const ARCHIVE_RECORD_IRI = 'http://beeldbank.amsterdam.nl/afbeelding/';
 const MONUMENTS_GRAPH = /\/saa\/monuments\//;
+
+/**
+ * The pair of dates the monuments set gives a photo whose year is not known: 15,754 of its
+ * 41,733 records carry exactly this pair, no other range in the set is wider than 50 years, and
+ * nearly all dated records are from 1950 or later. Read as a range it put each of them in every
+ * decade of the century and marked each as from the years 1940 to 1945. A record with only this
+ * pair is undated (design rule 1: no year, not on the map). To undo: leave this pair out of the
+ * test in `archiveRecord`.
+ */
+export const MONUMENTS_DATE_NOT_KNOWN = { begin: '1900-01-01', end: '1995-12-31' } as const;
 const PICTURE_UUID = /\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.[a-z]+$/i;
 
 export interface ArchiveExtra {
@@ -480,12 +490,27 @@ function archiveRecord(run: SubjectRun, extra: ArchiveExtra, source: 'saa' | 'sa
   }
 
   // Dates are ISO days. More than one begin or end (one record): the widest range.
-  const begins = values(run, P_BEGIN).map((t) => t.value.trim()).filter((v) => v !== '').sort();
-  const ends = values(run, P_END).map((t) => t.value.trim()).filter((v) => v !== '').sort();
+  let begins = values(run, P_BEGIN).map((t) => t.value.trim()).filter((v) => v !== '').sort();
+  let ends = values(run, P_END).map((t) => t.value.trim()).filter((v) => v !== '').sort();
+  // The monuments set writes "not known" as one fixed pair of dates (see `MONUMENTS_DATE_NOT_KNOWN`).
+  // Next to a real date the pair is left out; alone it gives no years, and its wording is kept.
+  let notKnown = false;
+  if (source === 'saa-monuments' && begins.includes(MONUMENTS_DATE_NOT_KNOWN.begin) && ends.includes(MONUMENTS_DATE_NOT_KNOWN.end)) {
+    const otherBegins = begins.filter((v) => v !== MONUMENTS_DATE_NOT_KNOWN.begin);
+    const otherEnds = ends.filter((v) => v !== MONUMENTS_DATE_NOT_KNOWN.end);
+    if (otherBegins.length > 0 || otherEnds.length > 0) {
+      begins = otherBegins;
+      ends = otherEnds;
+    } else {
+      notKnown = true;
+    }
+  }
   const begin = begins[0];
   const end = ends[ends.length - 1];
-  const years: YearRange = yearsFromIsoRange(begin, end);
-  const dateText = dateTextOf(realIsoDate(begin), realIsoDate(end)); // never shows a placeholder year
+  // A photo or postcard with a year before 1400 (three records: 1069, 1085, 1190) is undated: a typing error.
+  const years: YearRange = notKnown ? {} : yearsWithoutTypingError(kind, yearsFromIsoRange(begin, end));
+  // The date text never shows a placeholder year. It does keep the wording of a year that was dropped as a typing error.
+  const dateText = dateTextOf(realIsoDate(begin), realIsoDate(end));
 
   const spatial = values(run, P_SPATIAL);
   const iris = spatial.filter((t) => t.kind === 'iri').map((t) => t.value);
@@ -566,7 +591,11 @@ export interface OtherExtra {
   places?: Map<string, string[]>;
 }
 
-/** A picture address that may be used: http or https, and not on a host that is never called. */
+/**
+ * A picture address that may be stored: https, and not on a host that is never called.
+ * Any other address (http, as the Amsterdam Museum and the IISG give) is left out, and the
+ * record is kept without a picture.
+ */
 function usablePicture(address: string): boolean {
   let url: URL;
   try {
@@ -574,8 +603,57 @@ function usablePicture(address: string): boolean {
   } catch {
     return false;
   }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+  if (url.protocol !== 'https:') return false;
   return !REFUSED_HOSTS.some((refused) => hostIsUnder(url.hostname, refused));
+}
+
+/**
+ * Type addresses these collections use next to the seven of the archive, with the name the
+ * Amsterdam Museum graph itself gives them: 300177435 "schilderij" (painting) and 300162872
+ * "stereokaart" (stereo card: two photos side by side).
+ */
+const MORE_TYPE_KINDS: ReadonlyMap<string, Kind> = new Map<string, Kind>([
+  ['300177435', 'painting'],
+  ['300162872', 'photo'],
+]);
+
+/** A type address, written as the archive's seven are: `http://vocab.getty.edu/aat/<number>`. */
+const TYPE_ADDRESS = /^https?:\/\/vocab\.getty\.edu\/aat\/(\d+)\/?$/;
+
+/**
+ * Kind of a record of another collection from its type addresses. One of the archive's seven
+ * types wins, the first in file order when there are several; a record with none of them can
+ * still be a painting or a stereo card. Anything else (a medal, tableware, a type given only as
+ * text) is `other`.
+ */
+function otherKind(types: Term[]): Kind {
+  const iris = types.filter((t) => t.kind === 'iri').map((t) => t.value.trim());
+  for (const iri of iris) {
+    const kind = kindFromAat(iri);
+    if (kind !== 'other') return kind;
+  }
+  for (const iri of iris) {
+    const kind = MORE_TYPE_KINDS.get(TYPE_ADDRESS.exec(iri)?.[1] ?? '');
+    if (kind !== undefined) return kind;
+  }
+  return 'other';
+}
+
+/** Four digits that stand alone, as the date rules ask of a year in loose text: not glued to a letter or to more digits. */
+const LONE_FOUR_DIGITS = /(?<![\p{L}\p{N}])\d{4}(?![\p{L}\p{N}])/gu;
+
+/**
+ * The earliest year before 1400 written in a loose date text: "1190" in "1190 / 1990".
+ * The date rules read loose text from 1400 on and pass over such a number, so the typing error
+ * would go unseen and the other year would be kept. Year 0 is "no value", not a year.
+ */
+function earlyYearIn(text: string): number | undefined {
+  let earliest: number | undefined;
+  for (const m of text.matchAll(LONE_FOUR_DIGITS)) {
+    const year = Number(m[0]);
+    if (year >= 1 && year < FIRST_YEAR_ON_A_PHOTO && (earliest === undefined || year < earliest)) earliest = year;
+  }
+  return earliest;
 }
 
 interface MakerNode { person?: string; qualifier?: string }
@@ -597,15 +675,7 @@ function otherRecord(run: SubjectRun, source: OtherSource, extra: OtherExtra, no
   // A record without a title (some posters and drawings) is named by the first line of its description.
   const title = oneLine(firstValue(run, P_TITLE) ?? '') || oneLine(firstValue(run, P_LABEL) ?? '') || oneLine(description?.split('\n', 1)[0] ?? '');
 
-  let kind: Kind = 'other';
-  for (const type of values(run, P_TYPE)) {
-    if (type.kind !== 'iri') continue;
-    const found = kindFromAat(type.value);
-    if (found !== 'other') {
-      kind = found;
-      break;
-    }
-  }
+  const kind = otherKind(values(run, P_TYPE));
 
   const makers = new Makers();
   for (const creator of values(run, P_CREATOR)) {
@@ -624,9 +694,15 @@ function otherRecord(run: SubjectRun, source: OtherSource, extra: OtherExtra, no
   }
 
   // Dates here are loose text ("1783", "Ca. 1930", "1936, February 15.", "1950-01-01"): every year in them counts.
+  // Begin and end go to the date rules as one text, so "na 1885" and "voor 1905" are read there
+  // as in every other source. A photo or postcard with a year before 1400 is undated, also when
+  // only one of the two texts holds such a year; the date rules say for which kinds that goes.
   const begin = firstValue(run, P_BEGIN)?.trim();
   const end = firstValue(run, P_END)?.trim();
-  const years = yearsFromFreeText([begin, end].filter((d) => d !== undefined && d !== '').join(' / '));
+  const written = [begin, end].filter((d) => d !== undefined && d !== '').join(' / ');
+  const early = earlyYearIn(written);
+  const typingError = early !== undefined && yearsWithoutTypingError(kind, { yearFrom: early, yearTo: early }).yearFrom === undefined;
+  const years: YearRange = typingError ? {} : yearsWithoutTypingError(kind, yearsFromFreeText(written));
   const dateText = dateTextOf(begin, end);
 
   const picture = values(run, P_DEPICTION).find((t) => t.kind === 'iri' && usablePicture(t.value))?.value;
@@ -733,7 +809,7 @@ export type AdamlinkSource = (typeof ADAMLINK_SOURCES)[number];
 
 export interface SourceStats {
   records: number;
-  /** A picture address is known (archive: the code in the picture address; others: an address that may be used). */
+  /** A picture address is known (archive: the code in the picture address; others: an https address that may be stored). */
   withImage: number;
   /** Carries the archive's copyright-free mark. */
   withMark: number;
