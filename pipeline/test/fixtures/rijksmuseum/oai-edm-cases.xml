@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.openarchives.org/OAI/2.0/ http://www.openarchives.org/OAI/2.0/OAI-PMH.xsd">
+  <responseDate>2026-12-29T23:11:26Z</responseDate>
+  <request resumptionToken="bWV0YWRhdGFQcmVmaXg9ZWRtJmZyb209MTkwMC0wMS0wMVQwMCUzQTAwJTNBMDBaJnVudGlsPTIwMjYtMTItMjlUMjMlM0EwNyUzQTM4WiZzZXQ9MjYxMTg0JmM9MjAwODk3OTA5JnM9MTg1MDc=">https://data.rijksmuseum.nl/oai</request>
+  <ListRecords>
+    <record>
+      <header>
+        <identifier>https://id.rijksmuseum.nl/200897853</identifier>
+        <datestamp>2026-10-26T09:16:16Z</datestamp>
+        <setSpec>261184</setSpec>
+      </header>
+      <metadata>
+        <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:edm="http://www.europeana.eu/schemas/edm/" xmlns:edmfp="http://www.europeanafashion.eu/edmfp/" xmlns:mrel="http://id.loc.gov/vocabulary/relators/" xmlns:ore="http://www.openarchives.org/ore/terms/" xmlns:owl="http://www.w3.org/2002/07/owl#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:skos="http://www.w3.org/2004/02/skos/core#" xmlns:svcs="http://rdfs.org/sioc/services#">
+          <ore:Aggregation rdf:about="https://id.rijksmuseum.nl/200897853#aggregation">
+            <edm:isShownAt rdf:resource="https://www.rijksmuseum.nl/nl/collectie/object/KOG-AA-1-27-139--d88811c651c29add593487c5f9f7f7d8"/>
+            <edm:isShownBy rdf:resource="https://iiif.micr.io/wmdFa/full/max/0/default.jpg"/>
+            <edm:rights rdf:resource="http://rightsstatements.org/vocab/InC/1.0/"/>
+          </ore:Aggregation>
+          <edm:ProvidedCHO rdf:about="https://id.rijksmuseum.nl/200897853">
+            <dcterms:created xml:lang="en">1900 - 1950</dcterms:created>
+            <dcterms:created xml:lang="nl">1900 - 1950</dcterms:created>
+            <dc:type rdf:resource="https://id.rijksmuseum.nl/220951"/>
+            <dc:identifier>KOG-AA-1-27-139</dc:identifier>
+            <dcterms:isPartOf rdf:resource="https://id.rijksmuseum.nl/261184"/>
+            <dc:creator rdf:resource="https://id.rijksmuseum.nl/210640"/>
+            <dc:description xml:lang="nl">Onderwerpsrubriek binnen de Atlas Amsterdam: Tweede Muiderpoort.</dc:description>
+            <dc:subject rdf:resource="https://id.rijksmuseum.nl/221597"/>
+            <dc:subject rdf:resource="https://id.rijksmuseum.nl/221653"/>
+            <dc:subject rdf:resource="https://id.rijksmuseum.nl/23022953"/>
+            <dc:title xml:lang="nl">Gezicht op de Tweede Muiderpoort te Amsterdam</dc:title>
+            <dcterms:spatial rdf:resource="https://id.rijksmuseum.nl/23029985"/>
+            <mrel:spn xml:lang="nl">Bruikleen van het Koninklijk Oudheidkundig Genootschap</mrel:spn>
+          </edm:ProvidedCHO>
+          <edm:Agent rdf:about="https://id.rijksmuseum.nl/210640">
+            <skos:prefLabel xml:lang="en">anonymous</skos:prefLabel>
+            <skos:prefLabel xml:lang="nl">anoniem</skos:prefLabel>
+            <owl:sameAs rdf:resource="http://www.wikidata.org/entity/Q4233718"/>
+          </edm:Agent>
+          <edm:Place rdf:about="https://id.rijksmuseum.nl/23022953">
+            <skos:prefLabel xml:lang="nl">Muiderpoort</skos:prefLabel>
+            <owl:sameAs rdf:resource="http://www.wikidata.org/entity/Q1976404"/>
+          </edm:Place>
+          <edm:Place rdf:about="https://id.rijksmuseum.nl/23029985">
+            <skos:prefLabel xml:lang="en">Amsterdam</skos:prefLabel>
+            <skos:prefLabel xml:lang="nl">Amsterdam</skos:prefLabel>
+            <owl:sameAs rdf:resource="http://vocab.getty.edu/tgn/7006952"/>
+            <owl:sameAs rdf:resource="http://www.wikidata.org/entity/Q727"/>
+            <owl:sameAs rdf:resource="https://sws.geonames.org/2759794/"/>
+          </edm:Place>
+          <skos:Concept rdf:about="https://id.rijksmuseum.nl/220951">
+            <skos:prefLabel xml:lang="en">photograph</skos:prefLabel>
+            <skos:prefLabel xml:lang="nl">foto</skos:prefLabel>
+          </skos:Concept>
+          <skos:Concept rdf:about="https://id.rijksmuseum.nl/221653">
+            <skos:prefLabel xml:lang="en">city-gate</skos:prefLabel>
+            <skos:exactMatch rdf:resource="https://iconclass.org/25I1461"/>
+          </skos:Concept>
+        </rdf:RDF>
+      </metadata>
+    </record>
+    <record>
+      <header>
+        <identifier>https://id.rijksmuseum.nl/200897995</identifier>
+        <datestamp>2026-10-26T09:17:46Z</datestamp>
+        <setSpec>260239</setSpec>
+        <setSpec>261184</setSpec>
+      </header>
+      <metadata>
+        <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:edm="http://www.europeana.eu/schemas/edm/" xmlns:edmfp="http://www.europeanafashion.eu/edmfp/" xmlns:mrel="http://id.loc.gov/vocabulary/relators/" xmlns:ore="http://www.openarchives.org/ore/terms/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:skos="http://www.w3.org/2004/02/skos/core#" xmlns:svcs="http://rdfs.org/sioc/services#">
+          <ore:Aggregation rdf:about="https://id.rijksmuseum.nl/200897995#aggregation">
+            <edm:isShownAt rdf:resource="https://www.rijksmuseum.nl/nl/collectie/object/KOG-AA-1-33-42--8a6c1a92b0ff94f04e82270125cc3fb8"/>
+            <edm:isShownBy rdf:resource="https://iiif.micr.io/ymabh/full/max/0/default.jpg"/>
+            <edm:rights rdf:resource="http://creativecommons.org/publicdomain/mark/1.0/"/>
+          </ore:Aggregation>
+          <edm:ProvidedCHO rdf:about="https://id.rijksmuseum.nl/200897995">
+            <dcterms:created xml:lang="en">1784-06</dcterms:created>
+            <dcterms:created xml:lang="nl">1784-06</dcterms:created>
+            <dc:type rdf:resource="https://id.rijksmuseum.nl/2202363"/>
+            <dc:identifier>KOG-AA-1-33-42</dc:identifier>
+            <dcterms:isPartOf rdf:resource="https://id.rijksmuseum.nl/260239"/>
+            <dcterms:isPartOf rdf:resource="https://id.rijksmuseum.nl/261184"/>
+            <dc:description xml:lang="nl">Onderwerpsrubriek binnen de Atlas Amsterdam: Kerkwezen: Hervormde Gemeente: Predikbeurtenlijsten 1814, 1867.</dc:description>
+            <dc:subject rdf:resource="https://id.rijksmuseum.nl/2213924"/>
+            <dc:title xml:lang="nl">Lijst met Rooms-Katholieke diensten te Amsterdam in de week van 20 juni 1784</dc:title>
+            <mrel:spn xml:lang="en">On loan from the Koninklijk Oudheidkundig Genootschap</mrel:spn>
+            <mrel:spn xml:lang="nl">Bruikleen van het Koninklijk Oudheidkundig Genootschap</mrel:spn>
+          </edm:ProvidedCHO>
+          <skos:Concept rdf:about="https://id.rijksmuseum.nl/2202363">
+            <skos:prefLabel xml:lang="en">text sheet</skos:prefLabel>
+            <skos:prefLabel xml:lang="nl">tekstblad</skos:prefLabel>
+          </skos:Concept>
+        </rdf:RDF>
+      </metadata>
+    </record>
+    <record>
+      <header status="deleted">
+        <identifier>https://id.rijksmuseum.nl/200897973</identifier>
+        <datestamp>2026-02-14T09:54:20Z</datestamp>
+        <setSpec>260239</setSpec>
+        <setSpec>261184</setSpec>
+      </header>
+    </record>
+    <record>
+      <header>
+        <identifier>https://id.rijksmuseum.nl/200858372</identifier>
+        <datestamp>2026-10-26T19:08:38Z</datestamp>
+        <setSpec>260239</setSpec>
+        <setSpec>261184</setSpec>
+      </header>
+      <metadata>
+        <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:edm="http://www.europeana.eu/schemas/edm/" xmlns:edmfp="http://www.europeanafashion.eu/edmfp/" xmlns:mrel="http://id.loc.gov/vocabulary/relators/" xmlns:ore="http://www.openarchives.org/ore/terms/" xmlns:owl="http://www.w3.org/2002/07/owl#" xmlns:rdaGr2="http://rdvocab.info/ElementsGr2/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:skos="http://www.w3.org/2004/02/skos/core#" xmlns:svcs="http://rdfs.org/sioc/services#">
+          <ore:Aggregation rdf:about="https://id.rijksmuseum.nl/200858372#aggregation">
+            <edm:isShownAt rdf:resource="https://www.rijksmuseum.nl/nl/collectie/object/KOG-AA-3-2-74--62380c292040250c7144dd7ac926eb1b"/>
+            <edm:isShownBy rdf:resource="https://iiif.micr.io/zDYpF/full/max/0/default.jpg"/>
+            <edm:rights rdf:resource="http://creativecommons.org/publicdomain/mark/1.0/"/>
+          </ore:Aggregation>
+          <edm:ProvidedCHO rdf:about="https://id.rijksmuseum.nl/200858372">
+            <dcterms:created xml:lang="en">1657</dcterms:created>
+            <dcterms:created xml:lang="en">1694 - 1706</dcterms:created>
+            <dcterms:created xml:lang="nl">1657</dcterms:created>
+            <dcterms:created xml:lang="nl">1694 - 1706</dcterms:created>
+            <dc:type rdf:resource="https://id.rijksmuseum.nl/2201461"/>
+            <dc:type rdf:resource="https://id.rijksmuseum.nl/2201973"/>
+            <dc:type rdf:resource="https://id.rijksmuseum.nl/22040"/>
+            <dc:identifier>KOG-AA-3-2-74</dc:identifier>
+            <dcterms:isPartOf rdf:resource="https://id.rijksmuseum.nl/260239"/>
+            <dcterms:isPartOf rdf:resource="https://id.rijksmuseum.nl/261184"/>
+            <dc:creator rdf:resource="https://id.rijksmuseum.nl/2105842"/>
+            <dc:creator rdf:resource="https://id.rijksmuseum.nl/210640"/>
+            <dc:subject rdf:resource="https://id.rijksmuseum.nl/2216195"/>
+            <dc:subject rdf:resource="https://id.rijksmuseum.nl/23029985"/>
+            <dc:title xml:lang="nl">Plattegrond van Amsterdam</dc:title>
+            <dcterms:spatial rdf:resource="https://id.rijksmuseum.nl/230143"/>
+            <dcterms:spatial rdf:resource="https://id.rijksmuseum.nl/23029985"/>
+            <mrel:spn xml:lang="nl">Bruikleen van het Koninklijk Oudheidkundig Genootschap</mrel:spn>
+          </edm:ProvidedCHO>
+          <edm:Agent rdf:about="https://id.rijksmuseum.nl/2105842">
+            <skos:prefLabel xml:lang="en">Frederik de Wit</skos:prefLabel>
+            <skos:prefLabel xml:lang="nl">Frederik de Wit</skos:prefLabel>
+            <rdaGr2:dateOfDeath xml:lang="nl">1706</rdaGr2:dateOfDeath>
+            <owl:sameAs rdf:resource="http://www.wikidata.org/entity/Q1402952"/>
+          </edm:Agent>
+          <edm:Agent rdf:about="https://id.rijksmuseum.nl/210640">
+            <skos:prefLabel xml:lang="en">anonymous</skos:prefLabel>
+            <skos:prefLabel xml:lang="nl">anoniem</skos:prefLabel>
+            <owl:sameAs rdf:resource="http://www.wikidata.org/entity/Q4233718"/>
+          </edm:Agent>
+          <edm:Place rdf:about="https://id.rijksmuseum.nl/230143">
+            <skos:prefLabel xml:lang="en">Northern Netherlands</skos:prefLabel>
+            <skos:prefLabel xml:lang="nl">Noordelijke Nederlanden</skos:prefLabel>
+            <owl:sameAs rdf:resource="http://www.wikidata.org/entity/Q27996474"/>
+          </edm:Place>
+          <edm:Place rdf:about="https://id.rijksmuseum.nl/23029985">
+            <skos:prefLabel xml:lang="en">Amsterdam</skos:prefLabel>
+            <skos:prefLabel xml:lang="nl">Amsterdam</skos:prefLabel>
+            <owl:sameAs rdf:resource="http://vocab.getty.edu/tgn/7006952"/>
+            <owl:sameAs rdf:resource="http://www.wikidata.org/entity/Q727"/>
+            <owl:sameAs rdf:resource="https://sws.geonames.org/2759794/"/>
+          </edm:Place>
+          <skos:Concept rdf:about="https://id.rijksmuseum.nl/2201461">
+            <skos:prefLabel xml:lang="en">map</skos:prefLabel>
+            <skos:prefLabel xml:lang="nl">kaart</skos:prefLabel>
+          </skos:Concept>
+          <skos:Concept rdf:about="https://id.rijksmuseum.nl/2201973">
+            <skos:prefLabel xml:lang="en">area plan</skos:prefLabel>
+            <skos:prefLabel xml:lang="nl">plattegrond</skos:prefLabel>
+          </skos:Concept>
+          <skos:Concept rdf:about="https://id.rijksmuseum.nl/22040">
+            <skos:prefLabel xml:lang="en">print</skos:prefLabel>
+            <skos:prefLabel xml:lang="nl">prent</skos:prefLabel>
+          </skos:Concept>
+        </rdf:RDF>
+      </metadata>
+    </record>
+  </ListRecords>
+</OAI-PMH>

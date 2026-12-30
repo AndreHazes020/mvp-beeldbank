@@ -1,0 +1,22 @@
+<https://data.adamlink.nl/AdamNet/persons/graphs/default> {
+<https://adamlink.nl/person/bakhuizen-ludolf/143> <http://schema.org/birthDate> "1630"^^<http://www.w3.org/2001/XMLSchema#gYear> .
+<https://adamlink.nl/person/bakhuizen-ludolf/143> <http://schema.org/deathDate> "1708"^^<http://www.w3.org/2001/XMLSchema#gYear> .
+<https://adamlink.nl/person/bakhuizen-ludolf/143> <http://www.w3.org/2000/01/rdf-schema#label> "Bakhuizen, Ludolf" .
+<https://adamlink.nl/person/bakhuizen-ludolf/143> <http://www.w3.org/2004/02/skos/core#prefLabel> "Bakhuizen, Ludolf" .
+<https://adamlink.nl/person/frisius-simon/3221> <http://schema.org/birthDate> "1570"^^<http://www.w3.org/2001/XMLSchema#gYear> .
+<https://adamlink.nl/person/frisius-simon/3221> <http://schema.org/deathDate> "1629"^^<http://www.w3.org/2001/XMLSchema#gYear> .
+<https://adamlink.nl/person/frisius-simon/3221> <http://www.w3.org/2000/01/rdf-schema#label> "Frisius, Simon" .
+<https://adamlink.nl/person/frisius-simon/3221> <http://www.w3.org/2004/02/skos/core#prefLabel> "Frisius, Simon" .
+<https://adamlink.nl/person/leupenius-johannes/1434> <http://schema.org/birthDate> "1646"^^<http://www.w3.org/2001/XMLSchema#gYear> .
+<https://adamlink.nl/person/leupenius-johannes/1434> <http://schema.org/deathDate> "1693"^^<http://www.w3.org/2001/XMLSchema#gYear> .
+<https://adamlink.nl/person/leupenius-johannes/1434> <http://www.w3.org/2000/01/rdf-schema#label> "Leupenius, Johannes" .
+<https://adamlink.nl/person/leupenius-johannes/1434> <http://www.w3.org/2004/02/skos/core#prefLabel> "Leupenius, Johannes" .
+<https://adamlink.nl/person/martin-alberts/2927> <http://www.w3.org/2000/01/rdf-schema#label> "Alberts, Martin" .
+<https://adamlink.nl/person/martin-alberts/2927> <http://www.w3.org/2004/02/skos/core#prefLabel> "Alberts, Martin" .
+<https://adamlink.nl/person/monnickendam-m/1606> <http://www.w3.org/2000/01/rdf-schema#label> "Monnickendam, M." .
+<https://adamlink.nl/person/monnickendam-m/1606> <http://www.w3.org/2004/02/skos/core#prefLabel> "Monnickendam, M." .
+<https://adamlink.nl/person/olie-jacob/1712> <http://schema.org/birthDate> "1834"^^<http://www.w3.org/2001/XMLSchema#gYear> .
+<https://adamlink.nl/person/olie-jacob/1712> <http://schema.org/deathDate> "1905"^^<http://www.w3.org/2001/XMLSchema#gYear> .
+<https://adamlink.nl/person/olie-jacob/1712> <http://www.w3.org/2000/01/rdf-schema#label> "Olie, Jacob" .
+<https://adamlink.nl/person/olie-jacob/1712> <http://www.w3.org/2004/02/skos/core#prefLabel> "Olie, Jacob" .
+}

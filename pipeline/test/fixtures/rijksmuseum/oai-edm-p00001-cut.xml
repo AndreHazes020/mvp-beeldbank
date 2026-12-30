@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.openarchives.org/OAI/2.0/ http://www.openarchives.org/OAI/2.0/OAI-PMH.xsd">
+  <responseDate>2026-12-29T23:07:38Z</responseDate>
+  <request metadataPrefix="edm" set="261184" from="1900-01-01T00:00:00Z" until="2026-12-29T23:07:38Z">https://data.rijksmuseum.nl/oai</request>
+  <ListRecords>
+    <record>
+      <header>
+        <identifier>https://id.rijksmuseum.nl/200100872</identifier>
+        <datestamp>2026-10-26T01:10:13Z</datestamp>
+        <setSpec>260239</setSpec>
+        <setSpec>261184</setSpec>
+      </header>
+      <metadata>
+        <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:edm="http://www.europeana.eu/schemas/edm/" xmlns:edmfp="http://www.europeanafashion.eu/edmfp/" xmlns:mrel="http://id.loc.gov/vocabulary/relators/" xmlns:ore="http://www.openarchives.org/ore/terms/" xmlns:owl="http://www.w3.org/2002/07/owl#" xmlns:rdaGr2="http://rdvocab.info/ElementsGr2/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:skos="http://www.w3.org/2004/02/skos/core#" xmlns:svcs="http://rdfs.org/sioc/services#">
+          <ore:Aggregation rdf:about="https://id.rijksmuseum.nl/200100872#aggregation">
+            <edm:isShownAt rdf:resource="https://www.rijksmuseum.nl/nl/collectie/object/KOG-AA-2-24-417--fac7c12459a2237e7b82940c0969a316"/>
+            <edm:isShownBy rdf:resource="https://iiif.micr.io/gKjUJ/full/max/0/default.jpg"/>
+            <edm:rights rdf:resource="http://creativecommons.org/publicdomain/mark/1.0/"/>
+          </ore:Aggregation>
+          <edm:ProvidedCHO rdf:about="https://id.rijksmuseum.nl/200100872">
+            <dcterms:created xml:lang="en">1796 - 1849</dcterms:created>
+            <dcterms:created xml:lang="nl">1796 - 1849</dcterms:created>
+            <dc:type rdf:resource="https://id.rijksmuseum.nl/220363"/>
+            <dc:identifier>KOG-AA-2-24-417</dc:identifier>
+            <dcterms:isPartOf rdf:resource="https://id.rijksmuseum.nl/260239"/>
+            <dcterms:isPartOf rdf:resource="https://id.rijksmuseum.nl/261184"/>
+            <dc:creator rdf:resource="https://id.rijksmuseum.nl/2102440"/>
+            <dc:description xml:lang="nl">Tekening binnen de Atlas Van Eck ingedeeld op wijknummer 24.</dc:description>
+            <dc:subject rdf:resource="https://id.rijksmuseum.nl/221155"/>
+            <dc:subject rdf:resource="https://id.rijksmuseum.nl/221352"/>
+            <dc:subject rdf:resource="https://id.rijksmuseum.nl/23029730"/>
+            <dc:title xml:lang="nl">Gezicht op bolwerk Westerbeer</dc:title>
+            <dcterms:spatial rdf:resource="https://id.rijksmuseum.nl/23029985"/>
+            <mrel:spn xml:lang="en">On loan from the Koninklijk Oudheidkundig Genootschap</mrel:spn>
+            <mrel:spn xml:lang="nl">Bruikleen van het Koninklijk Oudheidkundig Genootschap</mrel:spn>
+          </edm:ProvidedCHO>
+          <edm:Agent rdf:about="https://id.rijksmuseum.nl/2102440">
+            <skos:prefLabel xml:lang="en">Albertus Brondgeest</skos:prefLabel>
+            <skos:prefLabel xml:lang="nl">Albertus Brondgeest</skos:prefLabel>
+            <rdaGr2:dateOfDeath xml:lang="nl">1849-07-30</rdaGr2:dateOfDeath>
+            <owl:sameAs rdf:resource="http://www.wikidata.org/entity/Q2727456"/>
+          </edm:Agent>
+          <edm:Place rdf:about="https://id.rijksmuseum.nl/23029730">
+            <skos:prefLabel xml:lang="nl">De Westerbeer</skos:prefLabel>
+          </edm:Place>
+          <edm:Place rdf:about="https://id.rijksmuseum.nl/23029985">
+            <skos:prefLabel xml:lang="en">Amsterdam</skos:prefLabel>
+            <skos:prefLabel xml:lang="nl">Amsterdam</skos:prefLabel>
+            <owl:sameAs rdf:resource="http://vocab.getty.edu/tgn/7006952"/>
+            <owl:sameAs rdf:resource="http://www.wikidata.org/entity/Q727"/>
+            <owl:sameAs rdf:resource="https://sws.geonames.org/2759794/"/>
+          </edm:Place>
+          <skos:Concept rdf:about="https://id.rijksmuseum.nl/220363">
+            <skos:prefLabel xml:lang="en">drawing</skos:prefLabel>
+            <skos:prefLabel xml:lang="nl">tekening</skos:prefLabel>
+          </skos:Concept>
+          <skos:Concept rdf:about="https://id.rijksmuseum.nl/221155">
+            <skos:prefLabel xml:lang="en">city-view in general; 'veduta'</skos:prefLabel>
+            <skos:exactMatch rdf:resource="https://iconclass.org/25I1"/>
+          </skos:Concept>
+        </rdf:RDF>
+      </metadata>
+    </record>
+    <record>
+      <header>
+        <identifier>https://id.rijksmuseum.nl/200100875</identifier>
+        <datestamp>2026-10-26T01:10:23Z</datestamp>
+        <setSpec>260239</setSpec>
+        <setSpec>261184</setSpec>
+      </header>
+      <metadata>
+        <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:edm="http://www.europeana.eu/schemas/edm/" xmlns:edmfp="http://www.europeanafashion.eu/edmfp/" xmlns:mrel="http://id.loc.gov/vocabulary/relators/" xmlns:ore="http://www.openarchives.org/ore/terms/" xmlns:owl="http://www.w3.org/2002/07/owl#" xmlns:rdaGr2="http://rdvocab.info/ElementsGr2/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:skos="http://www.w3.org/2004/02/skos/core#" xmlns:svcs="http://rdfs.org/sioc/services#">
+          <ore:Aggregation rdf:about="https://id.rijksmuseum.nl/200100875#aggregation">
+            <edm:isShownAt rdf:resource="https://www.rijksmuseum.nl/nl/collectie/object/KOG-AA-2-24-415--81ae2471e86ecca2b9712273eff5978c"/>
+            <edm:isShownBy rdf:resource="https://iiif.micr.io/NrJmB/full/max/0/default.jpg"/>
+            <edm:rights rdf:resource="http://creativecommons.org/publicdomain/mark/1.0/"/>
+          </ore:Aggregation>
+          <edm:ProvidedCHO rdf:about="https://id.rijksmuseum.nl/200100875">
+            <dcterms:created xml:lang="en">1776 - 1821</dcterms:created>
+            <dcterms:created xml:lang="nl">1776 - 1821</dcterms:created>
+            <dc:type rdf:resource="https://id.rijksmuseum.nl/220363"/>
+            <dc:identifier>KOG-AA-2-24-415</dc:identifier>
+            <dcterms:isPartOf rdf:resource="https://id.rijksmuseum.nl/260239"/>
+            <dcterms:isPartOf rdf:resource="https://id.rijksmuseum.nl/261184"/>
+            <dc:creator rdf:resource="https://id.rijksmuseum.nl/21013556"/>
+            <dc:description xml:lang="nl">Tekening binnen de Atlas Van Eck ingedeeld op wijknummer 24.</dc:description>
+            <dc:subject rdf:resource="https://id.rijksmuseum.nl/221155"/>
+            <dc:subject rdf:resource="https://id.rijksmuseum.nl/221352"/>
+            <dc:subject rdf:resource="https://id.rijksmuseum.nl/23029759"/>
+            <dc:subject rdf:resource="https://id.rijksmuseum.nl/23029760"/>
+            <dc:title xml:lang="nl">Gezicht op bolwerk Oosterbeer met molen de Gooyer</dc:title>
+            <dcterms:spatial rdf:resource="https://id.rijksmuseum.nl/23029985"/>
+            <mrel:spn xml:lang="en">On loan from the Koninklijk Oudheidkundig Genootschap</mrel:spn>
+            <mrel:spn xml:lang="nl">Bruikleen van het Koninklijk Oudheidkundig Genootschap</mrel:spn>
+          </edm:ProvidedCHO>
+          <edm:Agent rdf:about="https://id.rijksmuseum.nl/21013556">
+            <skos:prefLabel xml:lang="en">Dani&#235;l Kerkhoff</skos:prefLabel>
+            <skos:prefLabel xml:lang="nl">Dani&#235;l Kerkhoff</skos:prefLabel>
+            <rdaGr2:dateOfDeath xml:lang="nl">1821-03-05</rdaGr2:dateOfDeath>
+            <owl:sameAs rdf:resource="http://www.wikidata.org/entity/Q29422071"/>
+          </edm:Agent>
+          <edm:Place rdf:about="https://id.rijksmuseum.nl/23029759">
+            <skos:prefLabel xml:lang="nl">Oosterbeer (bolwerk)</skos:prefLabel>
+          </edm:Place>
+          <edm:Place rdf:about="https://id.rijksmuseum.nl/23029760">
+            <skos:prefLabel xml:lang="nl">Molen de Gooyer</skos:prefLabel>
+          </edm:Place>
+          <edm:Place rdf:about="https://id.rijksmuseum.nl/23029985">
+            <skos:prefLabel xml:lang="en">Amsterdam</skos:prefLabel>
+            <skos:prefLabel xml:lang="nl">Amsterdam</skos:prefLabel>
+            <owl:sameAs rdf:resource="http://vocab.getty.edu/tgn/7006952"/>
+            <owl:sameAs rdf:resource="http://www.wikidata.org/entity/Q727"/>
+            <owl:sameAs rdf:resource="https://sws.geonames.org/2759794/"/>
+          </edm:Place>
+          <skos:Concept rdf:about="https://id.rijksmuseum.nl/220363">
+            <skos:prefLabel xml:lang="en">drawing</skos:prefLabel>
+            <skos:prefLabel xml:lang="nl">tekening</skos:prefLabel>
+          </skos:Concept>
+          <skos:Concept rdf:about="https://id.rijksmuseum.nl/221352">
+            <skos:prefLabel xml:lang="en">windmill in landscape</skos:prefLabel>
+            <skos:exactMatch rdf:resource="https://iconclass.org/25I41"/>
+          </skos:Concept>
+        </rdf:RDF>
+      </metadata>
+    </record>
+    <resumptionToken completeListSize="18507">bWV0YWRhdGFQcmVmaXg9ZWRtJmZyb209MTkwMC0wMS0wMVQwMCUzQTAwJTNBMDBaJnVudGlsPTIwMjYtMTItMjlUMjMlM0EwNyUzQTM4WiZzZXQ9MjYxMTg0JmM9MjAwMTAxNzMyJnM9MTg1MDc=</resumptionToken>
+  </ListRecords>
+</OAI-PMH>

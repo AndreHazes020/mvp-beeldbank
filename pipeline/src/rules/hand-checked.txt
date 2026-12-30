@@ -1,0 +1,6 @@
+# Hand-checked images (design rule 13). One image id per line, written as in the index:
+# <source>:<number>, for example commons-na:12345 or saa:010000000001. Text after # is a note.
+#
+# A photo or postcard dated 1946 or later is for sale only when its id is listed here. List an
+# image after a person has looked at it: a street or a building, with no recognisable person as
+# the subject.

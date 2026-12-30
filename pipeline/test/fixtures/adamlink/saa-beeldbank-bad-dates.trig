@@ -1,0 +1,27 @@
+<https://data.adamlink.nl/saa/beeldbank/graphs/saa-beeldbank> {
+<http://beeldbank.amsterdam.nl/afbeelding/010003016435> <http://purl.org/dc/elements/1.1/description> "Gezicht op de Heineken Bierbrouwerij." .
+<http://beeldbank.amsterdam.nl/afbeelding/010003016435> <http://purl.org/dc/elements/1.1/identifier> "010003016435" .
+<http://beeldbank.amsterdam.nl/afbeelding/010003016435> <http://purl.org/dc/elements/1.1/rights> "Auteursrechtvrij" .
+<http://beeldbank.amsterdam.nl/afbeelding/010003016435> <http://purl.org/dc/elements/1.1/source> "http://archief.amsterdam/archief/10003" .
+<http://beeldbank.amsterdam.nl/afbeelding/010003016435> <http://purl.org/dc/elements/1.1/title> "Stadhouderskade 78-79" .
+<http://beeldbank.amsterdam.nl/afbeelding/010003016435> <http://purl.org/dc/elements/1.1/type> <http://vocab.getty.edu/aat/300046300> .
+<http://beeldbank.amsterdam.nl/afbeelding/010003016435> <http://purl.org/dc/terms/provenance> "Collectie Stadsarchief Amsterdam: foto-afdrukken" .
+<http://beeldbank.amsterdam.nl/afbeelding/010003016435> <http://purl.org/dc/terms/rightsStatement> <https://creativecommons.org/publicdomain/zero/1.0/> .
+<http://beeldbank.amsterdam.nl/afbeelding/010003016435> <http://purl.org/dc/terms/spatial> <https://adamlink.nl/geo/street/stadhouderskade/4284> .
+<http://beeldbank.amsterdam.nl/afbeelding/010003016435> <http://rdfs.org/ns/void#inDataset> <https://data.adamlink.nl/saa/beeldbank/> .
+<http://beeldbank.amsterdam.nl/afbeelding/010003016435> <http://semanticweb.cs.vu.nl/2009/11/sem/hasBeginTimeStamp> "4712-01-01"^^<http://www.w3.org/2001/XMLSchema#date> .
+<http://beeldbank.amsterdam.nl/afbeelding/010003016435> <http://semanticweb.cs.vu.nl/2009/11/sem/hasEndTimeStamp> "1931-12-31"^^<http://www.w3.org/2001/XMLSchema#date> .
+<http://beeldbank.amsterdam.nl/afbeelding/010003016435> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.europeana.eu/schemas/edm/ProvidedCHO> .
+<http://beeldbank.amsterdam.nl/afbeelding/KABA00010000045> <http://purl.org/dc/elements/1.1/creator> <https://adamlink.nl/person/leupenius-johannes/1434> .
+<http://beeldbank.amsterdam.nl/afbeelding/KABA00010000045> <http://purl.org/dc/elements/1.1/description> "Het kaartbeeld is een voorstudie, dan wel een niet voltooide kopie van een deel van de kaart met nummer 39 in hetzelfde kaartboek. De kaart werd werd niet gesigneerd, maar moet worden toegeschreven aan Johannes Leupenius. Schaal ca. 1:2.850. De kaart maakt deel uit van inv.nr. 367.A/117. Orientatie: noordwest boven." .
+<http://beeldbank.amsterdam.nl/afbeelding/KABA00010000045> <http://purl.org/dc/elements/1.1/identifier> "KABA00010000045" .
+<http://beeldbank.amsterdam.nl/afbeelding/KABA00010000045> <http://purl.org/dc/elements/1.1/rights> "Stadsarchief Amsterdam" .
+<http://beeldbank.amsterdam.nl/afbeelding/KABA00010000045> <http://purl.org/dc/elements/1.1/source> "http://archief.amsterdam/archief/367.A/117" .
+<http://beeldbank.amsterdam.nl/afbeelding/KABA00010000045> <http://purl.org/dc/elements/1.1/title> "Kaart (rechtsboven genummerd) 40 van kaartboek C van het Burgerweeshuis met een weer bestaande uit zes kavels gelegen in de Banne van Oostzaan tussen de monding van de Zaan en de Barndesloot" .
+<http://beeldbank.amsterdam.nl/afbeelding/KABA00010000045> <http://purl.org/dc/elements/1.1/type> <http://vocab.getty.edu/aat/300028094> .
+<http://beeldbank.amsterdam.nl/afbeelding/KABA00010000045> <http://purl.org/dc/terms/provenance> "Archief van het Burgerweeshuis: oud archief" .
+<http://beeldbank.amsterdam.nl/afbeelding/KABA00010000045> <http://rdfs.org/ns/void#inDataset> <https://data.adamlink.nl/saa/beeldbank/> .
+<http://beeldbank.amsterdam.nl/afbeelding/KABA00010000045> <http://semanticweb.cs.vu.nl/2009/11/sem/hasBeginTimeStamp> "1685-01-01"^^<http://www.w3.org/2001/XMLSchema#date> .
+<http://beeldbank.amsterdam.nl/afbeelding/KABA00010000045> <http://semanticweb.cs.vu.nl/2009/11/sem/hasEndTimeStamp> "9999-12-31"^^<http://www.w3.org/2001/XMLSchema#date> .
+<http://beeldbank.amsterdam.nl/afbeelding/KABA00010000045> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.europeana.eu/schemas/edm/ProvidedCHO> .
+}

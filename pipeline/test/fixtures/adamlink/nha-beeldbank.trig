@@ -1,0 +1,26 @@
+<https://data.adamlink.nl/nharchief/beeldbank/graphs/nha-beeldbank> {
+<http://sws.geonames.org/2759794/> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://rdf.histograph.io/Place> .
+<http://sws.geonames.org/2759794/> <http://www.w3.org/2000/01/rdf-schema#label> "Amsterdam" .
+<https://hdl.handle.net/21.12102/00659b93-b760-9bc1-ddf7-038259264756> <http://purl.org/dc/elements/1.1/creator> "Anoniem" .
+<https://hdl.handle.net/21.12102/00659b93-b760-9bc1-ddf7-038259264756> <http://purl.org/dc/elements/1.1/description> "Gemeente Amsterdam, Prinsengracht 440." .
+<https://hdl.handle.net/21.12102/00659b93-b760-9bc1-ddf7-038259264756> <http://purl.org/dc/elements/1.1/title> "Gemeente Amsterdam, Prinsengracht 440." .
+<https://hdl.handle.net/21.12102/00659b93-b760-9bc1-ddf7-038259264756> <http://purl.org/dc/elements/1.1/type> <http://vocab.getty.edu/aat/300015566> .
+<https://hdl.handle.net/21.12102/00659b93-b760-9bc1-ddf7-038259264756> <http://purl.org/dc/elements/1.1/type> <http://vocab.getty.edu/aat/300046300> .
+<https://hdl.handle.net/21.12102/00659b93-b760-9bc1-ddf7-038259264756> <http://purl.org/dc/terms/spatial> "Kennemerstraatweg" .
+<https://hdl.handle.net/21.12102/00659b93-b760-9bc1-ddf7-038259264756> <http://rdfs.org/ns/void#inDataset> <https://data.adamlink.nl/nharchief/beeldbank/> .
+<https://hdl.handle.net/21.12102/00659b93-b760-9bc1-ddf7-038259264756> <http://semanticweb.cs.vu.nl/2009/11/sem/hasBeginTimeStamp> "1950-01-01" .
+<https://hdl.handle.net/21.12102/00659b93-b760-9bc1-ddf7-038259264756> <http://semanticweb.cs.vu.nl/2009/11/sem/hasEndTimeStamp> "1980-12-31" .
+<https://hdl.handle.net/21.12102/00659b93-b760-9bc1-ddf7-038259264756> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.europeana.eu/schemas/edm/ProvidedCHO> .
+<https://hdl.handle.net/21.12102/00659b93-b760-9bc1-ddf7-038259264756> <http://xmlns.com/foaf/0.1/depiction> <https://images.memorix.nl/ranh/thumb/640x480/065ff4ae-679a-b642-3f5b-15e6465bfcbd.jpg> .
+<https://hdl.handle.net/21.12102/00d43662-15ef-66f0-7aab-7c6a4de3bd0f> <http://purl.org/dc/elements/1.1/creator> "Anoniem" .
+<https://hdl.handle.net/21.12102/00d43662-15ef-66f0-7aab-7c6a4de3bd0f> <http://purl.org/dc/elements/1.1/description> "Gem. bureau monumentenzorg Amsterdam, Keizersgracht 672" .
+<https://hdl.handle.net/21.12102/00d43662-15ef-66f0-7aab-7c6a4de3bd0f> <http://purl.org/dc/elements/1.1/title> "Gem. bureau monumentenzorg Amsterdam, Keizersgracht 672" .
+<https://hdl.handle.net/21.12102/00d43662-15ef-66f0-7aab-7c6a4de3bd0f> <http://purl.org/dc/elements/1.1/type> <http://vocab.getty.edu/aat/300015566> .
+<https://hdl.handle.net/21.12102/00d43662-15ef-66f0-7aab-7c6a4de3bd0f> <http://purl.org/dc/elements/1.1/type> <http://vocab.getty.edu/aat/300046300> .
+<https://hdl.handle.net/21.12102/00d43662-15ef-66f0-7aab-7c6a4de3bd0f> <http://purl.org/dc/terms/spatial> <https://adamlink.nl/geo/street/keizersgracht/2337> .
+<https://hdl.handle.net/21.12102/00d43662-15ef-66f0-7aab-7c6a4de3bd0f> <http://rdfs.org/ns/void#inDataset> <https://data.adamlink.nl/nharchief/beeldbank/> .
+<https://hdl.handle.net/21.12102/00d43662-15ef-66f0-7aab-7c6a4de3bd0f> <http://semanticweb.cs.vu.nl/2009/11/sem/hasBeginTimeStamp> "1950-01-01" .
+<https://hdl.handle.net/21.12102/00d43662-15ef-66f0-7aab-7c6a4de3bd0f> <http://semanticweb.cs.vu.nl/2009/11/sem/hasEndTimeStamp> "1980-12-31" .
+<https://hdl.handle.net/21.12102/00d43662-15ef-66f0-7aab-7c6a4de3bd0f> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.europeana.eu/schemas/edm/ProvidedCHO> .
+<https://hdl.handle.net/21.12102/00d43662-15ef-66f0-7aab-7c6a4de3bd0f> <http://xmlns.com/foaf/0.1/depiction> <https://images.memorix.nl/ranh/thumb/640x480/05b749c9-a0b4-3b61-aad9-f3117c92ddf5.jpg> .
+}

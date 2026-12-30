@@ -1,0 +1,6 @@
+<https://data.adamlink.nl/iisg/streets/graphs/default> {
+<https://data.adamlink.nl/IISG/﻿https://iisg.amsterdam/id/item/1053819> <http://purl.org/dc/terms/spatial> <https://adamlink.nl/geo/street/westermarkt/4962> .
+<https://data.adamlink.nl/IISG/﻿https://iisg.amsterdam/id/item/1157917> <http://purl.org/dc/terms/spatial> <https://adamlink.nl/geo/street/overslag/3428> .
+<https://iisg.amsterdam/id/item/1000859> <http://purl.org/dc/terms/spatial> <https://adamlink.nl/geo/street/dijkdwarsstraat/1004> .
+<https://iisg.amsterdam/id/item/1000859> <http://purl.org/dc/terms/spatial> <https://adamlink.nl/geo/street/nieuwmarkt/3209> .
+}

@@ -1,0 +1,94 @@
+@prefix hg: <http://rdf.histograph.io/> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix sem: <http://semanticweb.cs.vu.nl/2009/11/sem/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix schema: <https://schema.org/> .
+@prefix geo: <http://www.opengis.net/ont/geosparql#> .
+@prefix gg: <http://www.gemeentegeschiedenis.nl/gg-schema#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+
+<https://adamlink.nl/geo/street/t-kleine-loopveld/4366>
+  a hg:Street, skos:Concept ;
+  rdfs:label "'t Kleine Loopveld" ;
+  skos:prefLabel "'t Kleine Loopveld" ;
+  owl:sameAs <http://bag.basisregistraties.overheid.nl/bag/id/openbare-ruimte/0363300000001877>, <Q116564312> ;
+  hg:liesIn [
+    rdf:value <http://www.gemeentegeschiedenis.nl/gemeentenaam/Amsterdam> ;
+    sem:hasBeginTimeStamp "0"^^xsd:gYear
+  ] ;
+  skos:altLabel "'t Kleine Loopveld", "Loopveld" ;
+  schema:name [ rdfs:label "'t Kleine Loopveld" ], [ rdfs:label "Loopveld" ] ;
+  geo:hasGeometry [ geo:asWKT "MULTILINESTRING((4.861948 52.322852,4.862284 52.322662,4.862957 52.32263),(4.862931 52.322615,4.862982 52.321982))" ] .
+
+<https://adamlink.nl/geo/street/herengracht/1768>
+  a hg:Street, skos:Concept ;
+  rdfs:label "Herengracht" ;
+  skos:prefLabel "Herengracht" ;
+  owl:sameAs <http://bag.basisregistraties.overheid.nl/bag/id/openbare-ruimte/0363300000003533>, <http://www.wikidata.org/entity/Q2623129> ;
+  sem:hasEarliestBeginTimeStamp "1612"^^xsd:gYear ;
+  sem:hasLatestBeginTimeStamp "1612"^^xsd:gYear ;
+  hg:liesIn [
+    rdf:value <http://www.gemeentegeschiedenis.nl/gemeentenaam/Amsterdam> ;
+    sem:hasBeginTimeStamp "1612"^^xsd:gYear
+  ] ;
+  skos:altLabel "Herengracht", "Heere Graft", "Hennep Markt", "Heerengracht", "Heerengr", "heerengr.", "Oude Herengracht", "He rengracht" ;
+  schema:name [ rdfs:label "Herengracht" ], [ rdfs:label "Heere Graft" ], [ rdfs:label "Hennep Markt" ], [ rdfs:label "Heerengracht" ], [ rdfs:label "Heerengr" ], [ rdfs:label "heerengr." ], [ rdfs:label "Oude Herengracht" ], [ rdfs:label "He rengracht" ] ;
+  geo:hasGeometry [
+    geo:asWKT "MULTILINESTRING((4.8869981326851 52.368778488183,4.8871289484712 52.370263056841))" ;
+    sem:hasEarliestBeginTimeStamp "1658"^^xsd:gYear ;
+    sem:hasLatestBeginTimeStamp "1658"^^xsd:gYear
+  ], [
+    geo:asWKT "MULTILINESTRING((4.886998 52.368778,4.887129 52.370263))" ;
+    sem:hasEarliestBeginTimeStamp "1612"^^xsd:gYear ;
+    sem:hasLatestBeginTimeStamp "1612"^^xsd:gYear ;
+    sem:hasEarliestEndTimeStamp "1658"^^xsd:gYear ;
+    sem:hasLatestEndTimeStamp "1658"^^xsd:gYear
+  ] ;
+  dcterms:hasPart <https://adamlink.nl/geo/street/hennepmarkt/1767> .
+
+<https://adamlink.nl/geo/street/herengracht/8999>
+  a hg:Street, skos:Concept ;
+  rdfs:label "Herengracht" ;
+  skos:prefLabel "Herengracht" ;
+  owl:sameAs <http://bag.basisregistraties.overheid.nl/bag/id/openbare-ruimte/0457300000000074>, <http://www.wikidata.org/entity/Q19249642> ;
+  sem:hasEarliestBeginTimeStamp "1650"^^xsd:gYear ;
+  sem:hasLatestBeginTimeStamp "1650"^^xsd:gYear ;
+  skos:altLabel "Herengracht" ;
+  schema:name [ rdfs:label "Herengracht" ] ;
+  geo:hasGeometry [ geo:asWKT "MULTILINESTRING((5.03715 52.30897,5.03925 52.30867,5.04275 52.30915))" ] .
+
+<https://adamlink.nl/geo/street/spinozastraat/4231>
+  a hg:Street, skos:Concept ;
+  rdfs:label "Spinozastraat" ;
+  skos:prefLabel "Spinozastraat" ;
+  owl:sameAs <http://bag.basisregistraties.overheid.nl/bag/id/openbare-ruimte/0363300000004999>, <http://www.wikidata.org/entity/Q2679560> ;
+  sem:hasEarliestBeginTimeStamp "1872"^^xsd:gYear ;
+  sem:hasLatestBeginTimeStamp "1872"^^xsd:gYear ;
+  skos:altLabel "Spinozastraat", "Andrieszstraat", "Spinozastr", "Spinozastr.", "Spinosastr.", "Andriesstr." ;
+  schema:name [
+    rdfs:label "Spinozastraat" ;
+    sem:hasEarliestBeginTimeStamp "1872"^^xsd:gYear ;
+    sem:hasLatestBeginTimeStamp "1872"^^xsd:gYear
+  ], [
+    rdfs:label "Andrieszstraat" ;
+    sem:hasEarliestBeginTimeStamp "1942"^^xsd:gYear ;
+    sem:hasLatestBeginTimeStamp "1942"^^xsd:gYear ;
+    sem:hasEarliestEndTimeStamp "1945"^^xsd:gYear ;
+    sem:hasLatestEndTimeStamp "1945"^^xsd:gYear
+  ], [ rdfs:label "Spinozastr" ], [ rdfs:label "Spinozastr." ], [ rdfs:label "Spinosastr." ], [ rdfs:label "Andriesstr." ], [ rdfs:label "Tweede Spinozalaan" ] ;
+  geo:hasGeometry [ geo:asWKT "LINESTRING(4.9093544483185 52.360777842631,4.9109530448914 52.36110543966)" ] ;
+  gg:absorbed <https://adamlink.nl/geo/street/andrieszkade/5847>, <https://adamlink.nl/geo/street/andrieszstraat/5848> .
+
+<https://adamlink.nl/geo/street/karthuizershofje/2305>
+  a hg:Street, skos:Concept ;
+  rdfs:label "Karthuizerhofje" ;
+  skos:prefLabel "Karthuizerhofje" ;
+  owl:sameAs <http://www.wikidata.org/entity/Q2856405> ;
+  sem:hasEarliestBeginTimeStamp "1650"^^xsd:gYear ;
+  sem:hasLatestBeginTimeStamp "1650"^^xsd:gYear ;
+  skos:altLabel "Karthuizershofje", "Huiszittenweduwenhof", "Karthuizerhofje", """-	Weduwenhoffie agter de Kathuijzers""" ;
+  schema:name [ rdfs:label "Karthuizershofje" ], [ rdfs:label "Huiszittenweduwenhof" ], [ rdfs:label "Karthuizerhofje" ], [ rdfs:label """-	Weduwenhoffie agter de Kathuijzers""" ] ;
+  geo:hasGeometry [ geo:asWKT "LINESTRING(4.881687 52.378865,4.881729 52.37873)" ] .

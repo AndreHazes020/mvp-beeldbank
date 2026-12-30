@@ -1,0 +1,14 @@
+<https://druid.datalegend.net/saa/saa-beeldbank-hisgis/graphs/default> {
+<http://beeldbank.amsterdam.nl/afbeelding/010001000946> <http://purl.org/dc/terms/spatial> <https://hisgis.nl/resource/atm/lp-102202> .
+<http://beeldbank.amsterdam.nl/afbeelding/010001000946> <http://purl.org/dc/terms/spatial> <https://hisgis.nl/resource/atm/lp-102203> .
+<http://beeldbank.amsterdam.nl/afbeelding/000000091001> <http://purl.org/dc/terms/spatial> <https://hisgis.nl/resource/atm/lp-117732> .
+<http://beeldbank.amsterdam.nl/afbeelding/000000091529> <http://purl.org/dc/terms/spatial> <https://hisgis.nl/resource/atm/lp-111184> .
+<http://beeldbank.amsterdam.nl/afbeelding/010003016435> <http://purl.org/dc/terms/spatial> <https://hisgis.nl/resource/atm/lp-136597> .
+<http://beeldbank.amsterdam.nl/afbeelding/010003016435> <http://purl.org/dc/terms/spatial> <https://hisgis.nl/resource/atm/lp-136598> .
+<http://beeldbank.amsterdam.nl/afbeelding/010122054206> <http://purl.org/dc/terms/spatial> <https://hisgis.nl/resource/atm/lp-114736> .
+<http://beeldbank.amsterdam.nl/afbeelding/010122054206> <http://purl.org/dc/terms/spatial> <https://hisgis.nl/resource/atm/lp-114737> .
+<http://beeldbank.amsterdam.nl/afbeelding/010122054206> <http://purl.org/dc/terms/spatial> <https://hisgis.nl/resource/atm/lp-114738> .
+<http://beeldbank.amsterdam.nl/afbeelding/010122054217> <http://purl.org/dc/terms/spatial> <https://hisgis.nl/resource/atm/lp-108588> .
+<http://beeldbank.amsterdam.nl/afbeelding/010122054217> <http://purl.org/dc/terms/spatial> <https://hisgis.nl/resource/atm/lp-108589> .
+<http://beeldbank.amsterdam.nl/afbeelding/010122054217> <http://purl.org/dc/terms/spatial> <https://hisgis.nl/resource/atm/lp-108590> .
+}

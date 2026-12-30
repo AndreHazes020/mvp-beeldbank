@@ -1,0 +1,25 @@
+<https://data.adamlink.nl/rma/beeldbank/graphs/default> {
+<http://sws.geonames.org/2759794/> <http://www.w3.org/2000/01/rdf-schema#label> "Amsterdam" .
+<http://hdl.handle.net/10934/RM0001.COLLECT.10018> <http://purl.org/dc/elements/1.1/creator> <https://adamlink.nl/person/pieneman-nicolaas/1793> .
+<http://hdl.handle.net/10934/RM0001.COLLECT.10018> <http://purl.org/dc/elements/1.1/description> "De inhuldiging van koning Willem II in de Nieuwe Kerk te Amsterdam, 28 november 1840. De koning legt rechts, staande onder een baldakijn, met opgeheven hand de eed af. Links liggen op een tafel de troon en scepter. De kerk is gevuld met toeschouwers. Voorstudie voor het schilderij in het bezit van H.M. de Koningin (paleis Noordeinde)."@nl .
+<http://hdl.handle.net/10934/RM0001.COLLECT.10018> <http://purl.org/dc/elements/1.1/subject> <https://adamlink.nl/person/willem-ii-koning-der-nederlanden/8059> .
+<http://hdl.handle.net/10934/RM0001.COLLECT.10018> <http://purl.org/dc/elements/1.1/title> "De inhuldiging van koning Willem II in de Nieuwe Kerk te Amsterdam, 28 november 1840"@nl .
+<http://hdl.handle.net/10934/RM0001.COLLECT.10018> <http://purl.org/dc/elements/1.1/type> <http://vocab.getty.edu/aat/300177435> .
+<http://hdl.handle.net/10934/RM0001.COLLECT.10018> <http://purl.org/dc/terms/spatial> <https://adamlink.nl/geo/building/nieuwe-kerk/1222> .
+<http://hdl.handle.net/10934/RM0001.COLLECT.10018> <http://rdfs.org/ns/void#inDataset> <https://data.adamlink.nl/rma/beeldbank/> .
+<http://hdl.handle.net/10934/RM0001.COLLECT.10018> <http://semanticweb.cs.vu.nl/2009/11/sem/hasBeginTimeStamp> "1840-01-01"^^<http://www.w3.org/2001/XMLSchema#date> .
+<http://hdl.handle.net/10934/RM0001.COLLECT.10018> <http://semanticweb.cs.vu.nl/2009/11/sem/hasEndTimeStamp> "1845-12-31"^^<http://www.w3.org/2001/XMLSchema#date> .
+<http://hdl.handle.net/10934/RM0001.COLLECT.10018> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.europeana.eu/schemas/edm/ProvidedCHO> .
+<http://hdl.handle.net/10934/RM0001.COLLECT.10018> <http://xmlns.com/foaf/0.1/depiction> <https://lh3.ggpht.com/NXYgnQNWK98iSSgghGm4a09olCgqZb6kCG8NoU4qu817cpNaZeeeWhgHrdEU_LxWqffzHt0rdf2EVgSVk3oqO9RVh30> .
+<http://hdl.handle.net/10934/RM0001.COLLECT.10070> <http://purl.org/dc/elements/1.1/creator> <https://adamlink.nl/person/ouwater-isaac/4046> .
+<http://hdl.handle.net/10934/RM0001.COLLECT.10070> <http://purl.org/dc/elements/1.1/description> "Een groep mannen vecht om het loterijkantoor binnen te komen, tot verbazing van de passanten. De gasten van de hotels aan weerszijden kijken geamuseerd toe. Het gaat hier om de start van de verkoop van de Generaliteitsloterij op 25 oktober 1779. De Generaliteitsloterij was de directe voorloper van de Staatsloterij die nog steeds bestaat, net als het afgebeelde huis."@nl .
+<http://hdl.handle.net/10934/RM0001.COLLECT.10070> <http://purl.org/dc/elements/1.1/subject> <https://adamlink.nl/person/groot-jan-de-boekverkoper/10552> .
+<http://hdl.handle.net/10934/RM0001.COLLECT.10070> <http://purl.org/dc/elements/1.1/title> "De boekhandel en het loterijkantoor van Jan de Groot in de Kalverstraat in Amsterdam"@nl .
+<http://hdl.handle.net/10934/RM0001.COLLECT.10070> <http://purl.org/dc/elements/1.1/type> <http://vocab.getty.edu/aat/300177435> .
+<http://hdl.handle.net/10934/RM0001.COLLECT.10070> <http://purl.org/dc/terms/spatial> <https://adamlink.nl/geo/street/kalverstraat/2269> .
+<http://hdl.handle.net/10934/RM0001.COLLECT.10070> <http://rdfs.org/ns/void#inDataset> <https://data.adamlink.nl/rma/beeldbank/> .
+<http://hdl.handle.net/10934/RM0001.COLLECT.10070> <http://semanticweb.cs.vu.nl/2009/11/sem/hasBeginTimeStamp> "1779-01-01"^^<http://www.w3.org/2001/XMLSchema#date> .
+<http://hdl.handle.net/10934/RM0001.COLLECT.10070> <http://semanticweb.cs.vu.nl/2009/11/sem/hasEndTimeStamp> "1779-12-31"^^<http://www.w3.org/2001/XMLSchema#date> .
+<http://hdl.handle.net/10934/RM0001.COLLECT.10070> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.europeana.eu/schemas/edm/ProvidedCHO> .
+<http://hdl.handle.net/10934/RM0001.COLLECT.10070> <http://xmlns.com/foaf/0.1/depiction> <https://lh3.googleusercontent.com/PwJMha2PjESwtU5BVxRmxv2OZmfXDpE1RDYnWwgkOFJkPDiYVrnPu3doJXO75e_wPkGj_6EXl9xLsrL3i_HCUaTHI-c> .
+}

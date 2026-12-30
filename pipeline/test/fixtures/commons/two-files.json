@@ -1,0 +1,44 @@
+{"batchcomplete": true, "query": {"pages": [
+ {"pageid": 23346979, "ns": 6, "title": "File:Exterieur van het koor naar het westen - Amsterdam - 20011913 - RCE.jpg",
+  "imageinfo": [{"size": 2321097, "width": 2646, "height": 2098, "mime": "image/jpeg",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/9/9f/Exterieur_van_het_koor_naar_het_westen_-_Amsterdam_-_20011913_-_RCE.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+   "descriptionurl": "https://commons.wikimedia.org/wiki/File:Exterieur_van_het_koor_naar_het_westen_-_Amsterdam_-_20011913_-_RCE.jpg",
+   "extmetadata": {
+    "ImageDescription": {"value": "Oude Kerk: exterieur van het koor naar het westen"},
+    "DateTimeOriginal": {"value": "1952"},
+    "Credit": {"value": "<a rel=\"nofollow\" class=\"external text\" href=\"http://beeldbank.cultureelerfgoed.nl/alle-afbeeldingen/?mode=gallery&amp;view=horizontal&amp;q=20011913\">Rijksdienst voor het Cultureel Erfgoed</a>"},
+    "Artist": {"value": "Onbekend<span style=\"display: none;\">Unknown author</span>"},
+    "LicenseShortName": {"value": "CC BY-SA 4.0"},
+    "LicenseUrl": {"value": "https://creativecommons.org/licenses/by-sa/4.0"},
+    "Copyrighted": {"value": "True"},
+    "License": {"value": "cc-by-sa-4.0"}
+   }}],
+  "coordinates": [{"lat": 52.37436, "lon": 4.89765, "primary": false, "type": "landmark", "dim": "150", "globe": "earth"}],
+  "categories": [
+   {"ns": 14, "title": "Category:1952 in Amsterdam"},
+   {"ns": 14, "title": "Category:Exterior views of the Oude Kerk (Amsterdam)"},
+   {"ns": 14, "title": "Category:Oudezijds Voorburgwal 70, Amsterdam"},
+   {"ns": 14, "title": "Category:Oudezijds Voorburgwal 72, Amsterdam"},
+   {"ns": 14, "title": "Category:Oudezijds Voorburgwal 76, Amsterdam"},
+   {"ns": 14, "title": "Category:Transformatorzuilen in Amsterdam"}
+  ]},
+ {"pageid": 63290493, "ns": 6, "title": "File:A T Rooswinkel, Afb 010005000406.jpg",
+  "imageinfo": [{"size": 482622, "width": 2052, "height": 1338, "mime": "image/jpeg",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/1/17/A_T_Rooswinkel%2C_Afb_010005000406.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+   "descriptionurl": "https://commons.wikimedia.org/wiki/File:A_T_Rooswinkel,_Afb_010005000406.jpg",
+   "extmetadata": {
+    "ImageDescription": {"value": "Beschrijving Leidsegracht gezien in noordelijke richting naar de Herengracht<br>\n<p>Met op de achtergrond de rooms-katholieke Sint Franciscus Xaveriuskerk (De Krijtberg) in aanbouw<br>\nDocumenttype foto<br>\nVervaardiger Rooswinkel, A.T.<br>\nCollectie Collectie Stadsarchief Amsterdam: kabinetfoto's<br>\nDatering 1882<br>\nGeografische naam Leidsegracht<br>\nInventarissen <a rel=\"nofollow\" class=\"external free\" href=\"http://archief.amsterdam/archief/10005/406\">http://archief.amsterdam/archief/10005/406</a><br>\n</p>\nAfbeeldingsbestand 010005000406"},
+    "DateTimeOriginal": {"value": "1882"},
+    "Credit": {"value": "<a rel=\"nofollow\" class=\"external free\" data-mw-original-href=\"http://beeldbank.amsterdam.nl/afbeelding/010005000406\" href=\"https://beeldbank.amsterdam.nl/afbeelding/010005000406\">http://beeldbank.amsterdam.nl/afbeelding/010005000406</a>"},
+    "Artist": {"value": "A. T. Rooswinkel"},
+    "LicenseShortName": {"value": "Public domain"},
+    "Copyrighted": {"value": "False"},
+    "License": {"value": "pd"}
+   }}],
+  "categories": [
+   {"ns": 14, "title": "Category:1882 in Amsterdam"},
+   {"ns": 14, "title": "Category:Bridges in Amsterdam-Centrum"},
+   {"ns": 14, "title": "Category:Leidsegracht, Amsterdam"},
+   {"ns": 14, "title": "Category:Photographs by Andreas Theodorus Rooswinkel"}
+  ]}
+]}}

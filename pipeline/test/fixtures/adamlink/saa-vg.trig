@@ -1,0 +1,6 @@
+<https://data.adamlink.nl/saa/saa-verdwenengebouwen/graphs/saa-vg> {
+<http://beeldbank.amsterdam.nl/afbeelding/000000091529> <http://purl.org/dc/terms/spatial> <https://adamlink.nl/geo/building/nieuwe-leliestraat-33/796> .
+<http://beeldbank.amsterdam.nl/afbeelding/000000091544> <http://purl.org/dc/terms/spatial> <https://adamlink.nl/geo/building/dirk-van-hasseltssteeg-39/742> .
+<http://beeldbank.amsterdam.nl/afbeelding/000000091724> <http://purl.org/dc/terms/spatial> <https://adamlink.nl/geo/building/dirk-van-hasseltssteeg-5/739> .
+<http://beeldbank.amsterdam.nl/afbeelding/000000091724> <http://purl.org/dc/terms/spatial> <https://adamlink.nl/geo/building/dirk-van-hasseltssteeg-7/740> .
+}

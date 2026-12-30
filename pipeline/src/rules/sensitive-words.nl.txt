@@ -1,0 +1,79 @@
+# Sensitive words (design rule 12). One word or phrase per line. Text after # is a note.
+#
+# Gevoelige woorden. Eén woord of woordgroep per regel; tekst na een # is een opmerking.
+# Een beeld waarvan de titel of de beschrijving een van deze woorden bevat, wordt niet als
+# ingelijste afdruk aangeboden. Het blijft wel op de kaart staan.
+# Alleen hele woorden tellen en hoofdletters maken niet uit: "ongeluk" vindt "Ongeluk op de Dam"
+# en "auto-ongeluk", maar niet "ongelukkig" en niet "verkeersongeluk". Een meervoud of een
+# samenstelling staat er daarom als eigen regel bij.
+
+razzia
+deportatie
+weggevoerd
+executie
+fusillade
+arrestatie
+slachtoffer
+dodelijk
+ongeluk
+ongeval
+koloniale tentoonstelling
+
+# Meervouden, vervoegingen en samenstellingen van de woorden hierboven, zoals ze in de titels en
+# beschrijvingen van het archief voorkomen. "ongelukkig" hoort er niet bij.
+
+deportaties
+jodendeportaties
+gedeporteerd
+gedeporteerde
+gedeporteerden
+weggevoerde
+weggevoerden
+executies
+executieplaats
+executieterrein
+fusillades
+fusilladeplaats
+fusilladeplaatsen
+gefusilleerd
+gefusilleerde
+gefusilleerden
+arrestaties
+arrestant
+arrestanten
+arresteren
+gearresteerd
+gearresteerde
+gearresteerden
+slachtoffers
+oorlogsslachtoffers
+verkeersslachtoffers
+dodelijke
+ongelukken
+verkeersongeluk
+verkeersongelukken
+tramongeluk
+treinongeluk
+busongeluk
+spoorwegongeluk
+vliegtuigongeluk
+verongelukt
+verongelukte
+verongelukken
+ongevallen
+verkeersongeval
+verkeersongevallen
+spoorwegongeval
+spoorongeval
+huisongeval
+
+# De koloniale tentoonstelling van 1883 onder de namen die de bronnen eraan geven. De regel
+# "koloniale uitvoerhandel tentoonstelling" is de onderwerpsrubriek van het Rijksmuseum.
+
+koloniale en uitvoerhandel tentoonstelling
+koloniale en uitvoerhandel-tentoonstelling
+koloniale-en uitvoerhandel tentoonstelling
+koloniale uitvoerhandel tentoonstelling
+koloniale uitvoerhandel-tentoonstelling
+koloniale en uitvoertentoonstelling
+koloniale in - en uitvoerhandeltentoonstelling

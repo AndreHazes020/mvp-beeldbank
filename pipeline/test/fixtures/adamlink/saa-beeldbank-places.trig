@@ -1,0 +1,30 @@
+<https://data.adamlink.nl/saa/beeldbank/graphs/saa-beeldbank> {
+<http://beeldbank.amsterdam.nl/afbeelding/010001000097> <http://purl.org/dc/elements/1.1/creator> <https://adamlink.nl/person/bakhuizen-ludolf/143> .
+<http://beeldbank.amsterdam.nl/afbeelding/010001000097> <http://purl.org/dc/elements/1.1/description> "In het verschiet het Oost-Indisch Magazijn." .
+<http://beeldbank.amsterdam.nl/afbeelding/010001000097> <http://purl.org/dc/elements/1.1/identifier> "010001000097" .
+<http://beeldbank.amsterdam.nl/afbeelding/010001000097> <http://purl.org/dc/elements/1.1/rights> "Auteursrechtvrij" .
+<http://beeldbank.amsterdam.nl/afbeelding/010001000097> <http://purl.org/dc/elements/1.1/source> "http://archief.amsterdam/archief/10001" .
+<http://beeldbank.amsterdam.nl/afbeelding/010001000097> <http://purl.org/dc/elements/1.1/title> "Een allegorische voorstelling op de Amsterdamse scheepvaart, in het Afgesloten IJ. Rechts het schip De Zeven Provinciën" .
+<http://beeldbank.amsterdam.nl/afbeelding/010001000097> <http://purl.org/dc/elements/1.1/type> <http://vocab.getty.edu/aat/300041273> .
+<http://beeldbank.amsterdam.nl/afbeelding/010001000097> <http://purl.org/dc/terms/provenance> "Collectie Atlas Splitgerber" .
+<http://beeldbank.amsterdam.nl/afbeelding/010001000097> <http://purl.org/dc/terms/rightsStatement> <https://creativecommons.org/publicdomain/zero/1.0/> .
+<http://beeldbank.amsterdam.nl/afbeelding/010001000097> <http://purl.org/dc/terms/spatial> "Afgesloten IJ" .
+<http://beeldbank.amsterdam.nl/afbeelding/010001000097> <http://rdfs.org/ns/void#inDataset> <https://data.adamlink.nl/saa/beeldbank/> .
+<http://beeldbank.amsterdam.nl/afbeelding/010001000097> <http://semanticweb.cs.vu.nl/2009/11/sem/hasBeginTimeStamp> "1701-01-01"^^<http://www.w3.org/2001/XMLSchema#date> .
+<http://beeldbank.amsterdam.nl/afbeelding/010001000097> <http://semanticweb.cs.vu.nl/2009/11/sem/hasEndTimeStamp> "1701-12-31"^^<http://www.w3.org/2001/XMLSchema#date> .
+<http://beeldbank.amsterdam.nl/afbeelding/010001000097> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.europeana.eu/schemas/edm/ProvidedCHO> .
+<http://beeldbank.amsterdam.nl/afbeelding/010019000002> <http://purl.org/dc/elements/1.1/creator> <https://adamlink.nl/person/olie-jacob/1712> .
+<http://beeldbank.amsterdam.nl/afbeelding/010019000002> <http://purl.org/dc/elements/1.1/description> "Amstel gezien naar Groenburgwal met houten brug nummer 227 voor de Staalstraat. Op de achtergrond de Zuiderkerkstoren en rechts gedeelte Staalkade." .
+<http://beeldbank.amsterdam.nl/afbeelding/010019000002> <http://purl.org/dc/elements/1.1/identifier> "010019000002" .
+<http://beeldbank.amsterdam.nl/afbeelding/010019000002> <http://purl.org/dc/elements/1.1/rights> "Auteursrechtvrij" .
+<http://beeldbank.amsterdam.nl/afbeelding/010019000002> <http://purl.org/dc/elements/1.1/source> "http://archief.amsterdam/archief/10019" .
+<http://beeldbank.amsterdam.nl/afbeelding/010019000002> <http://purl.org/dc/elements/1.1/title> "'s-Gravelandse Veer 17 (links)" .
+<http://beeldbank.amsterdam.nl/afbeelding/010019000002> <http://purl.org/dc/elements/1.1/type> <http://vocab.getty.edu/aat/300046300> .
+<http://beeldbank.amsterdam.nl/afbeelding/010019000002> <http://purl.org/dc/terms/provenance> "Collectie Jacob Olie Jbz." .
+<http://beeldbank.amsterdam.nl/afbeelding/010019000002> <http://purl.org/dc/terms/rightsStatement> <https://creativecommons.org/publicdomain/zero/1.0/> .
+<http://beeldbank.amsterdam.nl/afbeelding/010019000002> <http://purl.org/dc/terms/spatial> <https://adamlink.nl/geo/street/sgravelandse-veer/6596> .
+<http://beeldbank.amsterdam.nl/afbeelding/010019000002> <http://rdfs.org/ns/void#inDataset> <https://data.adamlink.nl/saa/beeldbank/> .
+<http://beeldbank.amsterdam.nl/afbeelding/010019000002> <http://semanticweb.cs.vu.nl/2009/11/sem/hasBeginTimeStamp> "1890-01-01"^^<http://www.w3.org/2001/XMLSchema#date> .
+<http://beeldbank.amsterdam.nl/afbeelding/010019000002> <http://semanticweb.cs.vu.nl/2009/11/sem/hasEndTimeStamp> "1890-12-31"^^<http://www.w3.org/2001/XMLSchema#date> .
+<http://beeldbank.amsterdam.nl/afbeelding/010019000002> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.europeana.eu/schemas/edm/ProvidedCHO> .
+}

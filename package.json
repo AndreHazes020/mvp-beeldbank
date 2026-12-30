@@ -1,0 +1,23 @@
+{
+  "name": "photo-map-prototype",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "pipeline"
+  ],
+  "scripts": {
+    "pipeline": "tsx pipeline/src/cli.ts",
+    "test": "vitest run --root pipeline",
+    "typecheck": "tsc -p pipeline --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

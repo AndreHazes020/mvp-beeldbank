@@ -1,0 +1,13 @@
+{
+  "name": "photo-map-pipeline",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "fast-xml-parser": "^5.12.2",
+    "fflate": "^0.8.4",
+    "geokdbush": "^2.1.0",
+    "kdbush": "^4.1.0",
+    "proj4": "^2.23.1"
+  }
+}
